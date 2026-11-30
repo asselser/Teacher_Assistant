@@ -43,9 +43,29 @@ classDiagram
         -Boolean isActive
         -DateTime createdAt
         -DateTime updatedAt
+        -int failedLoginAttempts
+        -DateTime lastFailedLoginAt
+        -DateTime lockedUntil
         +fullName() String
         +isAdmin() Boolean
         +deactivate() void
+    }
+    class RefreshToken {
+        -UUID id
+        -UUID userId
+        -String tokenHash
+        -DateTime expiresAt
+        -DateTime revokedAt
+        -UUID replacedById
+        -DateTime createdAt
+    }
+    class PasswordResetToken {
+        -UUID id
+        -UUID userId
+        -String tokenHash
+        -DateTime expiresAt
+        -DateTime usedAt
+        -DateTime createdAt
     }
     class Subject {
         -int id
@@ -160,6 +180,8 @@ classDiagram
         -String backText
     }
 
+    User "1" *-- "0..*" RefreshToken : signs in with
+    User "1" *-- "0..*" PasswordResetToken : recovers with
     User "1" *-- "0..*" TeacherSubject : teaches
     Subject "1" --> "0..*" TeacherSubject : taught by
     User "1" *-- "0..*" ClassGroup : owns
@@ -237,6 +259,17 @@ classDiagram
         +String refreshToken
         +DateTime accessExpiresAt
     }
+    class PasswordResetService {
+        <<service>>
+        -int linkLifetimeMs
+        -int resendIntervalMs
+        +requestPasswordReset(email: String, language: String) void
+        +resetPassword(token: String, password: String) void
+    }
+    class Mailer {
+        <<client>>
+        +sendPasswordResetEmail(to: String, firstName: String, link: String, language: String) void
+    }
     class LessonPlanService {
         <<service>>
         -LessonPlanRepository repository
@@ -288,6 +321,9 @@ classDiagram
     AuthService ..> TokenService : issues via
     AuthService ..> User : loads
     TokenService ..> TokenPair : creates
+    PasswordResetService ..> Mailer : emails link via
+    PasswordResetService ..> User : sets password of
+    PasswordResetService ..> TokenService : revokes sessions like
     LessonPlanService ..> LessonPlanGenerator : delegates generation
     LessonPlanService ..> LessonPlanRepository : persists via
     LessonPlanService ..> AuthContext : authorises with
@@ -305,7 +341,7 @@ The relationship kind follows the foreign key's `ON DELETE` rule in the migratio
 
 | Kind | Mermaid | Used for | FK rule | Reason |
 | --- | --- | --- | --- | --- |
-| **Composition** (filled diamond) | `*--` | LessonPlan → LessonPlanModule, LessonPlan → LessonPlanObjective, Quiz → QuizQuestion, QuizQuestion → QuestionOption, FlashcardDeck → Flashcard, ClassGroup → ClassLesson, User → ClassGroup, User → TeacherSubject | `ON DELETE CASCADE` | The part cannot exist without the whole and is deleted with it. |
+| **Composition** (filled diamond) | `*--` | LessonPlan → LessonPlanModule, LessonPlan → LessonPlanObjective, Quiz → QuizQuestion, QuizQuestion → QuestionOption, FlashcardDeck → Flashcard, ClassGroup → ClassLesson, User → ClassGroup, User → TeacherSubject, User → RefreshToken, User → PasswordResetToken | `ON DELETE CASCADE` | The part cannot exist without the whole and is deleted with it. |
 | **Aggregation** (hollow diamond) | `o--` | LessonPlan → Quiz, LessonPlan → FlashcardDeck | `ON DELETE SET NULL`, FK nullable | The plan "has" quizzes and decks, but they outlive it as standalone games. Multiplicity `0..1` on the plan side. |
 | **Association** (arrow) | `-->` | User → LessonPlan / Quiz / FlashcardDeck, Subject → LessonPlan / LearningObjective / TeacherSubject, LearningObjective → LessonPlanObjective, LessonPlan → ClassLesson | `ON DELETE RESTRICT` | Independent lifecycles: the referenced object must not be deleted while it is in use. |
 | **Dependency** (dashed) | `..>` | Entities → enums, and every service arrow in View 2 | none | Uses the type, but does not own a reference to it. |
@@ -315,6 +351,8 @@ The relationship kind follows the foreign key's `ON DELETE` rule in the migratio
 | Association | Cardinality | Prisma evidence |
 | --- | --- | --- |
 | User → LessonPlan | `1` to `0..*` | `LessonPlan.authorId String` (required) + `User.lessonPlans LessonPlan[]` |
+| User → RefreshToken | `1` to `0..*` | `RefreshToken.userId String` (required) + `User.refreshTokens RefreshToken[]` |
+| User → PasswordResetToken | `1` to `0..*` | `PasswordResetToken.userId String` (required) + `User.passwordResetTokens PasswordResetToken[]` |
 | LessonPlan → LessonPlanModule | `1` to `1..*` | required `lessonPlanId`. The minimum of 1 is a business rule (FR-10, state-machine guard T1). |
 | LessonPlan → Quiz | `0..1` to `0..*` | `Quiz.lessonPlanId String?`, `onDelete: SetNull` |
 | QuizQuestion → QuestionOption | `1` to `1..*` | required `questionId`. The "≥ 2 options" business rule is in `hasValidOptions()` (FR-16). |
@@ -327,5 +365,5 @@ The relationship kind follows the foreign key's `ON DELETE` rule in the migratio
 - **Enums.** `UserRole`, `LessonPlanStatus` and `QuestionType` are stored as `VARCHAR` with CHECK constraints (`users_role_chk`, `lesson_plans_status_chk`, `quiz_questions_type_chk`), not as PostgreSQL enums. Their values are identical to the enum literals here.
 - **State machine.** `LessonPlan.publish()`, `unpublish()`, `archive(actor)` and `restore()` implement transitions T4, T6, T7 and T8 from the [state machine](../behavioral/state-machine.md). `canPublish()` is the T4 guard.
 - **Supporting types.** View 2 names some types without drawing them: `Request`, `Response`, `Handler`, `TokenStore`, `PrismaClient`, `ContentItem`, `CreateLessonPlanInput`, `UpdateLessonPlanInput`, `DomainError`, `UserRepository` and `PasswordHasher`. They are framework or DTO types, left out to keep the diagram readable.
-- **v0.3 columns not drawn yet.** The session fields added by the v0.3 migration (`failedLoginAttempts`, `lastFailedLoginAt`, `lockedUntil` on `User`, and the `RefreshToken` class, 1 User : 0..N RefreshToken) are in `prisma/schema.prisma` but not yet drawn in View 1 (see the [SRS](../../specifications.md) schema note).
-- Traceability: View 1 implements DM-01 to DM-04 in UML form. View 2 covers FR-01 to FR-19 through the use cases listed in [crc-cards.md](./crc-cards.md#notes--traceability).
+- **v0.3 additions.** View 1 includes the session fields on `User` and the `RefreshToken` class from migration `20261126000000_auth_sessions`, and the `PasswordResetToken` class from migration `20261130000000_password_reset` (FR-23, FR-24). Both are composed into `User` because their rows are deleted with the user (`ON DELETE CASCADE`).
+- Traceability: View 1 implements DM-01 to DM-04 in UML form. View 2 covers FR-01 to FR-19, FR-23 and FR-24 through the use cases listed in [crc-cards.md](./crc-cards.md#notes--traceability).

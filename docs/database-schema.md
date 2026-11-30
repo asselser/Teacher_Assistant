@@ -55,8 +55,9 @@ running games in class.
 
 > **v0.3 note:** the ERD images show the v0.2.0 schema. The v0.3 migration
 > `20261126000000_auth_sessions` adds three login-throttling columns to `users` and the
-> `refresh_tokens` table (one `users` 1 : 0..N `refresh_tokens` relationship, R19). They are
-> specified in 3.1, 3.15 and 4.1 but not yet drawn in `erd.png`, `erd.svg` or `erd.pdf`.
+> `refresh_tokens` table (one `users` 1 : 0..N `refresh_tokens` relationship, R19). The
+> migration `20261130000000_password_reset` adds the `password_reset_tokens` table (R20). They
+> are specified in 3.1, 3.15, 3.16 and 4.1 but not yet drawn in `erd.png`, `erd.svg` or `erd.pdf`.
 
 How to read the diagram:
 
@@ -268,6 +269,20 @@ One row per issued refresh token (FR-08, FR-09, NFR-S2). Only a hash of the toke
 | `replaced_by_id` | `UUID` | NULL | The token issued when this one was rotated (audit trail; not a FK). |
 | `created_at` | `TIMESTAMPTZ(6)` | NOT NULL, default `now()` | Issue time. |
 
+### 3.16 `password_reset_tokens` (v0.3)
+
+One row per emailed password reset link (FR-23, FR-24). Only a hash of the token is stored, so
+a database leak does not expose working links.
+
+| Column | SQL type | Constraints | Description |
+| --- | --- | --- | --- |
+| `id` | `UUID` | PK, default `gen_random_uuid()` | Surrogate identifier. |
+| `user_id` | `UUID` | NOT NULL, FK → `users.id` ON DELETE CASCADE, B-Tree index (`user_id`, `created_at`) | Account the link resets. |
+| `token_hash` | `CHAR(64)` | NOT NULL, UNIQUE, CHECK `password_reset_tokens_token_hash_format_chk` (64 lowercase hex) | SHA-256 of the random 32-byte token in the emailed link. |
+| `expires_at` | `TIMESTAMPTZ(6)` | NOT NULL, CHECK `password_reset_tokens_expiry_after_creation_chk` (`> created_at`) | Issue time + 30 minutes. |
+| `used_at` | `TIMESTAMPTZ(6)` | NULL, CHECK `password_reset_tokens_used_after_creation_chk` (`IS NULL OR >= created_at`) | Set when the link sets a new password, or when a newer link replaces it. A link with `used_at` is no longer accepted. |
+| `created_at` | `TIMESTAMPTZ(6)` | NOT NULL, default `now()` | Issue time; also used for the 60-second resend limit. |
+
 ---
 
 ## 4. Relationships, Cardinality and Referential Integrity
@@ -299,6 +314,7 @@ matters.
 | R17 | `lesson_plans` | `flashcard_decks` | 0..1 : 0..N | `lesson_plan_id` (nullable) | SET NULL | The deck survives as a standalone deck. |
 | R18 | `flashcard_decks` | `flashcards` | 1 : 0..N | `deck_id` | CASCADE | Cards are part of the deck. |
 | R19 | `users` | `refresh_tokens` | 1 : 0..N | `user_id` | CASCADE | Sessions belong to the user (v0.3). |
+| R20 | `users` | `password_reset_tokens` | 1 : 0..N | `user_id` | CASCADE | Reset links belong to the user (v0.3). |
 
 ### 4.2 Many-to-many relationships and their junction entities
 
@@ -405,6 +421,7 @@ the unique keys of child tables.
 | `subjects` | `id`, `code`, `name` | candidate keys only | ✓ |
 | `teacher_subjects` | (`user_id`, `subject_id`) | key → `assigned_at` | ✓ |
 | `refresh_tokens` (v0.3) | `id`, `token_hash` | `id → all`, `token_hash → all` (both candidate keys) | ✓ |
+| `password_reset_tokens` (v0.3) | `id`, `token_hash` | `id → all`, `token_hash → all` (both candidate keys) | ✓ |
 | `class_groups` | `id`, (`teacher_id`, `name`, `academic_year`) | key → `grade_level`, `student_count`, `created_at` | ✓ |
 | `learning_objectives` | `id`, (`subject_id`, `code`) | key → `grade_level`, `description` | ✓ |
 | `lesson_plans` | `id` | `id → author_id, subject_id, topic, grade_level, …` | ✓ |
@@ -486,6 +503,9 @@ Every FK in this schema is therefore covered by a B-Tree index, either a dedicat
 | `quizzes_lesson_plan_id_idx` / `flashcard_decks_lesson_plan_id_idx` | (`lesson_plan_id`) | `lesson_plan_id` | Games generated from a plan, and the SET NULL update on plan delete. |
 | `quiz_questions_quiz_id_position_key`, `question_options_question_id_position_key`, `flashcards_deck_id_position_key` (unique) | (parent, `position`) | parent FK | W6 game loading in display order. |
 | `users_email_key`, `subjects_code_key`, `subjects_name_key` (unique) | single column | n/a | Login lookup, and reference-data lookups. |
+| `refresh_tokens_user_id_idx` (v0.3) | (`user_id`) | `user_id` | Revoking all sessions of a user (reuse detection, password reset) and the CASCADE on user delete. |
+| `password_reset_tokens_user_id_created_at_idx` (v0.3) | (`user_id`, `created_at`) | `user_id` | Newest link of a user (60-second resend limit), spending older links, and the CASCADE on user delete. |
+| `refresh_tokens_token_hash_key`, `password_reset_tokens_token_hash_key` (unique, v0.3) | single column | n/a | Looking up a presented token by its hash. |
 
 **Deliberately not indexed:**
 
@@ -568,15 +588,30 @@ npm run db:seed             # loads prisma/seed.sql
   `423`, the counter resetting after the lock, refresh-token rotation and reuse detection
   (`revoked_at`, `replaced_by_id`), logout revocation, and a 7-day-old token returning `401`.
 
+### 6.2.2 Verification of the password reset migration (2026-11-30)
+
+- `prisma migrate diff` from the live v0.3 database to the updated schema generated the
+  table/index/FK part of `20261130000000_password_reset`; the three CHECK constraints were
+  appended by hand. `npm run db:migrate` applied it to PostgreSQL 19 (16 tables).
+- API checks: `202` for registered, unknown and repeated (< 60 s, no second email) requests;
+  `400` for a bad email, a password mismatch, an unknown token, a used token and an expired
+  token; `204` for a valid link, after which the old password returns `401`, the new one `200`,
+  and the earlier refresh cookie `401`.
+
 ### 6.3 Known limitations
 
-- The API reads and writes `users`, `refresh_tokens`, `subjects` and `teacher_subjects`.
+- The API reads and writes `users`, `refresh_tokens`, `password_reset_tokens`, `subjects` and
+  `teacher_subjects`.
   Generated lesson plans are still not saved: `lesson_plans` and the tables below it are not
   used by the app yet (FR-10 and later are Planned).
 - Business rules 1–4 in 4.3 concern plans, quizzes and objectives and are not implemented yet.
   For rule 5, the API refuses sign-in, token refresh and authenticated requests when
   `is_active = false`; there is no deactivation endpoint yet.
-- The ERD images do not show the v0.3 additions yet (see Section 2).
+- The ERD images do not show the v0.3 additions (`refresh_tokens`, `password_reset_tokens` and
+  the session columns on `users`) yet (see Section 2).
+- After a password reset, access tokens already issued on other devices stay valid until they
+  expire (at most 15 minutes), because access tokens are not stored; their refresh tokens are
+  revoked at once.
 - The seed's `password_hash` values are placeholders and cannot be used to sign in.
 - Presentations, worksheets, student accounts and quiz attempts are not modelled yet (see
   Section 1).

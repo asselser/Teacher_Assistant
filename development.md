@@ -6,7 +6,7 @@ The frontend uses React and Vite. The API is a Node.js server (Node.js 22.9 or n
 
 1. Start PostgreSQL 16 or newer. On macOS, [Postgres.app](https://postgresapp.com/) works without configuration (tested with PostgreSQL 19); on first connection, allow the terminal in the Postgres.app permission dialog. Docker also works (see `README.md`).
 2. Create the database, for example `createdb teacher_assistant` (Postgres.app puts `createdb` in `/Applications/Postgres.app/Contents/Versions/latest/bin`).
-3. Copy `.env.example` to `.env`, set `DATABASE_URL` (with Postgres.app: `postgresql://<your macOS user>@localhost:5432/teacher_assistant?schema=public`) and set `JWT_SECRET` to at least 32 random characters.
+3. Copy `.env.example` to `.env`, set `DATABASE_URL` (with Postgres.app: `postgresql://<your macOS user>@localhost:5432/teacher_assistant?schema=public`) and set `JWT_SECRET` to at least 32 random characters. Password reset emails need the optional `SMTP_*` settings; without them the email (with the reset link) is printed in the API console, which is enough for local testing.
 4. Install dependencies, apply migrations and seed data, then start both servers:
 
 ```sh
@@ -38,7 +38,7 @@ Sets `frontend/` as the Vite root and proxies `/api/*` to the local API server. 
 
 ### `shared/validation.js`
 
-Grade list, custom-subject rules, subject input (`{ id }` or `{ name }`), and registration/sign-in/lesson-request validation used by both the frontend and the server. Validators return error codes, not text. Passwords are limited to 72 bytes because bcrypt ignores the rest.
+Grade list, custom-subject rules, subject input (`{ id }` or `{ name }`), and registration/sign-in/password-reset/lesson-request validation used by both the frontend and the server. Validators return error codes, not text. Passwords are limited to 72 bytes because bcrypt ignores the rest.
 
 ### `shared/lessonTemplates.js`
 
@@ -51,11 +51,13 @@ Supported languages (`kk`, `ru`, `en`), translated names for the seed subjects k
 | `index.js` | API gateway: routes, `requireUser` (AuthMiddleware: Bearer JWT → active user), the auth rate limit, and error responses `{ error, fieldErrors }` with codes. |
 | `authService.js` | AuthService: register (bcrypt cost 12), login with lockout (5 failures in 15 min → `423` for 15 min), `403` for inactive users, refresh, logout. |
 | `tokenService.js` | TokenService: HS256 access JWT (15 min) signed with `JWT_SECRET`; refresh tokens (7 days) stored as SHA-256 hashes in `refresh_tokens`, rotated on every use; reusing a rotated token revokes all of the user's tokens. |
+| `passwordResetService.js` | PasswordResetService: one-time reset links (random token, SHA-256 hash in `password_reset_tokens`, 30 min, one email per minute per account, `202` for any email); setting a new password marks the link used, clears the lockout and revokes all refresh tokens. |
+| `mailer.js` | Mailer: reset email in Kazakh, Russian or English through SMTP (`nodemailer`) when `SMTP_HOST` is set, otherwise printed to the API console. The link is `APP_URL/#reset=<token>`. |
 | `subjectService.js` | Curriculum subject list, custom subjects (`CUSTOM_` codes), and the teacher's current subject (latest `teacher_subjects.assigned_at`). |
 | `rateLimiter.js` | In-memory fixed window: 100 requests per minute per client address on `/api/auth/*` (`429`). |
 | `http.js`, `prisma.js` | JSON/cookie helpers and the shared Prisma client. |
 
-Routes: `POST /api/auth/register` (`201`), `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout` (`204`), `GET /api/me`, `GET /api/subjects`, `PUT /api/me/subject`, `POST /api/lesson-plans/generate`. The refresh token is only ever in an HttpOnly, `SameSite=Strict` cookie with `Path=/api/auth`; the access token is returned in the JSON body.
+Routes: `POST /api/auth/register` (`201`), `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout` (`204`), `POST /api/auth/password/forgot` (`202`), `POST /api/auth/password/reset` (`204`), `GET /api/me`, `GET /api/subjects`, `PUT /api/me/subject`, `POST /api/lesson-plans/generate`. The refresh token is only ever in an HttpOnly, `SameSite=Strict` cookie with `Path=/api/auth`; the access token is returned in the JSON body.
 
 ### `frontend/index.html`
 
@@ -67,7 +69,7 @@ Defines design tokens, typography, educational color contrast, the single lesson
 
 ### `frontend/app.jsx`
 
-Mounts the React application. `App` owns the language (shared through `LanguageContext`), restores the session with `POST /api/auth/refresh`, and shows either `AuthPage` (step 1: create account / sign in) or `PlannerPage` (step 2). `LanguageSwitcher` in the header changes the language. `SubjectPicker` offers the subjects from `GET /api/subjects` plus "Other", which reveals a text field. The planner saves default subjects immediately, validates subject, grade, and topic, requests the plan from the API, and rebuilds it when the language changes. Status messages are stored as `{ key, params }` so they re-render in the current language.
+Mounts the React application. `App` owns the language (shared through `LanguageContext`), restores the session with `POST /api/auth/refresh`, and shows either `AuthPage` (create account / sign in / forgot password) or `PlannerPage`. An address with `#reset=<token>` opens `AuthPage` on the new-password form (`ResetPasswordPanel`); after a successful reset the token is removed from the address and the sign-in form opens. `ForgotPasswordPanel` asks for the email and always shows the same "if registered" message. `LanguageSwitcher` in the header changes the language. `SubjectPicker` offers the subjects from `GET /api/subjects` plus "Other", which reveals a text field. The planner saves default subjects immediately, validates subject, grade, and topic, requests the plan from the API, and rebuilds it when the language changes. Status messages are stored as `{ key, params }` so they re-render in the current language.
 
 ### `frontend/apiClient.js`
 
@@ -130,13 +132,14 @@ npm run db:seed
 3. Submit the empty registration form and confirm every field shows an error in the current language and focus moves to the first one. Confirm there is no subject field.
 4. Create an account and confirm the planner opens with "Select subject". Pick a default subject and reload: it should stay selected. Choose "Other", type a subject, generate a plan, and reload: the custom subject should be kept.
 5. Sign out, try a wrong password, then sign in and confirm the saved subject is still selected.
-6. Submit with an empty topic and confirm the helpful message appears and focus returns to the topic input.
-7. Enter a topic without choosing a grade, submit, and confirm the grade error appears under the grade selector and focus moves to it.
-8. Select a grade, enter a topic, and generate the lesson plan with the button below the fields.
-9. Confirm one continuous lesson plan appears: topic, subject, grade and 45-minute total, all learning objectives, then the six stages of the lesson flow, each with its duration and key activities. Switch the language and confirm the plan is rebuilt in it.
-10. Confirm the status message and stage count update.
-11. Repeat the pass at a narrow mobile width.
-12. Navigate through the controls with the keyboard and confirm visible focus.
+6. Sign out, press "Forgot your password?", submit an invalid email (field error) and then your email. Copy the link from the API console (or your inbox with SMTP), open it, enter two different passwords (field error), then a valid one. Confirm the sign-in form says the password was updated, the old password fails, the new one works, and opening the same link again says it is invalid.
+7. Submit with an empty topic and confirm the helpful message appears and focus returns to the topic input.
+8. Enter a topic without choosing a grade, submit, and confirm the grade error appears under the grade selector and focus moves to it.
+9. Select a grade, enter a topic, and generate the lesson plan with the button below the fields.
+10. Confirm one continuous lesson plan appears: topic, subject, grade and 45-minute total, all learning objectives, then the six stages of the lesson flow, each with its duration and key activities. Switch the language and confirm the plan is rebuilt in it.
+11. Confirm the status message and stage count update.
+12. Repeat the pass at a narrow mobile width.
+13. Navigate through the controls with the keyboard and confirm visible focus.
 
 ## 6. Change Workflow
 
@@ -156,14 +159,15 @@ After editing:
 ## 7. Known Limitations
 
 - Generated plans are held in memory and are cleared on page refresh. Only accounts and their subject are saved.
-- There is no password reset, email verification, or account deletion yet.
+- Password reset emails are only really sent when `SMTP_*` is configured; otherwise the link is printed in the API console. There is no email verification or account deletion yet.
+- After a password reset, access tokens already issued on other devices keep working until they expire (at most 15 minutes); their refresh tokens are revoked immediately.
 - A custom subject typed in the planner is saved only when a lesson plan is generated; leaving the page before that keeps the previous subject. Custom subjects become rows in the shared `subjects` table.
 - The auth rate limit is kept in memory, so it resets on restart and is not shared between API processes. Behind the Vite proxy every browser has the proxy's address, so the limit is effectively global in development.
 - The API server is for local development; production hosting (HTTPS with `COOKIE_SECURE=true`, serving the built frontend, trusted proxy headers) is not set up.
-- The ERD images and class diagram do not show the v0.3 auth columns and `refresh_tokens` yet (see `docs/database-schema.md`).
+- The ERD images do not show the v0.3 auth columns, `refresh_tokens` and `password_reset_tokens` yet (see `docs/database-schema.md`); the class diagram does.
 - Lesson plans come from fixed templates, not from an AI model; only the topic, subject, and grade change between plans.
 - Errors for malformed API requests (`invalidJson`, `notFound`, and similar) fall back to a generic translated message.
-- The API uses `users`, `refresh_tokens`, `subjects` and `teacher_subjects`. Saving lesson plans (`lesson_plans` and below) is not built yet.
+- The API uses `users`, `refresh_tokens`, `password_reset_tokens`, `subjects` and `teacher_subjects`. Saving lesson plans (`lesson_plans` and below) is not built yet.
 - There are no automated browser tests in the current project. The Vite production build is the automated frontend verification.
 
 ## 8. Extension Guidance

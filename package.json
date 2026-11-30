@@ -17,6 +17,7 @@
   "dependencies": {
     "@prisma/client": "6.19.3",
     "bcryptjs": "^3.0.3",
+    "nodemailer": "^10.6.2",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },

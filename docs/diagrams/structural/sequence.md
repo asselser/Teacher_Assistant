@@ -1,11 +1,12 @@
 # Sequence Diagrams
 
-Sequence diagrams show the order of messages between objects for one scenario. This document has two:
+Sequence diagrams show the order of messages between objects for one scenario. This document has three:
 
 1. **SEQ-1: Teacher saves a generated lesson plan** (`POST /api/lesson-plans`), with every failure branch.
 2. **SEQ-2: Teacher logs in** (`POST /api/auth/login`), with lockout.
+3. **SEQ-3: Teacher resets a forgotten password** (`POST /api/auth/password/forgot`, then `POST /api/auth/password/reset`).
 
-**Status:** SEQ-2 (login) is **Implemented** by `POST /api/auth/login`; the refresh token is returned in an HttpOnly cookie rather than the JSON body. SEQ-1 (save) is **Planned (v0.3+)**; of it, the client-side topic check (FR-02, FR-03), the live status region (FR-05, FR-06) and the `401` → refresh → retry branch are Implemented. Endpoints and status codes match the SRS API table ([specifications.md §7.1](../../specifications.md#71-planned-rest-api-surface-v03)) and the [activity diagram](../behavioral/activity.md).
+**Status:** SEQ-2 (login) and SEQ-3 (password reset) are **Implemented** by `POST /api/auth/login`; the refresh token is returned in an HttpOnly cookie rather than the JSON body. SEQ-1 (save) is **Planned (v0.3+)**; of it, the client-side topic check (FR-02, FR-03), the live status region (FR-05, FR-06) and the `401` → refresh → retry branch are Implemented. Endpoints and status codes match the SRS API table ([specifications.md §7.1](../../specifications.md#71-planned-rest-api-surface-v03)) and the [activity diagram](../behavioral/activity.md).
 
 ## SEQ-1: Teacher saves a generated lesson plan
 
@@ -144,6 +145,59 @@ sequenceDiagram
     deactivate UI
 ```
 
+## SEQ-3: Teacher resets a forgotten password
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Teacher
+    participant UI as React UI
+    participant GW as API Gateway
+    participant ResetSvc as PasswordResetService
+    participant Mail as Mailer (SMTP or console)
+    participant DB as PostgreSQL
+
+    Teacher->>UI: Press "Forgot your password?", enter email
+    activate UI
+    UI->>GW: POST /api/auth/password/forgot {email, language}
+    activate GW
+    GW->>ResetSvc: requestPasswordReset(email, language)
+    activate ResetSvc
+    ResetSvc->>DB: SELECT user by email
+    opt active user and no link in the last 60 s
+        ResetSvc->>DB: UPDATE older unused links SET used_at, INSERT password_reset_tokens (hash, expires +30 min)
+        ResetSvc-)Mail: sendPasswordResetEmail(link = APP_URL/#reset=token)
+    end
+    ResetSvc-->>GW: done
+    deactivate ResetSvc
+    GW-->>UI: 202 Accepted (same for unknown emails)
+    UI-->>Teacher: Live region "If <email> is registered, a link has been sent to it."
+    deactivate GW
+    deactivate UI
+
+    Mail-->>Teacher: Email with the reset link
+    Teacher->>UI: Open link, type new password twice
+    activate UI
+    UI->>GW: POST /api/auth/password/reset {token, password, confirmPassword}
+    activate GW
+    GW->>ResetSvc: resetPassword(token, password)
+    activate ResetSvc
+    ResetSvc->>DB: SELECT password_reset_tokens by token hash
+    alt link unknown, used or expired
+        ResetSvc-->>GW: ResetLinkInvalid
+        GW-->>UI: 400 resetLinkInvalid
+        UI-->>Teacher: Live region "This link is invalid, already used or expired." and "Request a new link"
+    else link valid
+        ResetSvc->>DB: BEGIN, mark link used, UPDATE users (password_hash, clear lockout), revoke refresh_tokens, COMMIT
+        ResetSvc-->>GW: done
+        deactivate ResetSvc
+        GW-->>UI: 204 No Content (refresh cookie cleared)
+        UI-->>Teacher: Sign-in form with "Your password has been updated."
+    end
+    deactivate GW
+    deactivate UI
+```
+
 ## Notes / Traceability
 
 | Message / branch | FR / NFR | Status |
@@ -156,6 +210,7 @@ sequenceDiagram
 | `422` / `409` + ROLLBACK | FR-10, NFR-D1, NFR-D2, DM-04 | Planned (v0.3+). The CHECK and UNIQUE constraints themselves are Implemented. |
 | `503` + `opt` retry | NFR-A1, NFR-P1 | Planned (v0.3+) |
 | SEQ-2 `POST /api/auth/login`, `423` lockout | FR-08, NFR-S1, NFR-S5, UC-05 | Implemented (v0.3 migration `20261126000000_auth_sessions`) |
+| SEQ-3 `POST /api/auth/password/forgot` → `202`, `POST /api/auth/password/reset` → `204` / `400` | FR-23, FR-24, NFR-S1, UC-19, UC-20 | Implemented (migration `20261130000000_password_reset`) |
 
 - Participants match the [class diagram](./class-diagram.md): `AuthMiddleware`, `AuthService` and `LessonPlanService` are the same classes. The API Gateway is the HTTP layer that hosts `AuthMiddleware`. `LessonPlanRepository` is folded into the `LessonPlanService` → PostgreSQL messages to keep SEQ-1 readable.
 - PostgreSQL error codes: `23514` check_violation, `23505` unique_violation, `23503` foreign_key_violation (the last one is used by delete, FR-19).

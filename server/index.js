@@ -14,8 +14,16 @@ import { prisma } from './prisma.js';
 import { createRateLimiter } from './rateLimiter.js';
 import { assertTokenConfiguration, accessTokenLifetimeSeconds, refreshTokenLifetimeSeconds, verifyAccessToken } from './tokenService.js';
 import * as authService from './authService.js';
+import * as passwordResetService from './passwordResetService.js';
 import { assignSubject, currentSubject, listCurriculumSubjects, resolveSubject, toPublicSubject } from './subjectService.js';
-import { validateLessonRequest, validateRegistration, validateSignIn, validateSubjectInput } from '../shared/validation.js';
+import {
+  validateLessonRequest,
+  validatePasswordReset,
+  validatePasswordResetRequest,
+  validateRegistration,
+  validateSignIn,
+  validateSubjectInput
+} from '../shared/validation.js';
 import { buildLessonModules } from '../shared/lessonTemplates.js';
 
 const refreshCookieName = 'ta_refresh';
@@ -90,6 +98,22 @@ const routes = {
 
   'POST /api/auth/logout': async (request, response) => {
     await authService.logout(readCookie(request, refreshCookieName));
+    sendEmpty(response, 204, { 'Set-Cookie': refreshCookie('', 0) });
+  },
+
+  // 202 whether or not the email is registered, so the endpoint cannot be used to find accounts.
+  'POST /api/auth/password/forgot': async (request, response) => {
+    const { values, fieldErrors } = validatePasswordResetRequest(await readJsonBody(request));
+    throwOnFieldErrors(fieldErrors);
+    await passwordResetService.requestPasswordReset(values);
+    sendEmpty(response, 202);
+  },
+
+  'POST /api/auth/password/reset': async (request, response) => {
+    const { values, fieldErrors } = validatePasswordReset(await readJsonBody(request));
+    if (fieldErrors.token) throw new RequestError(400, 'resetLinkInvalid');
+    throwOnFieldErrors(fieldErrors);
+    await passwordResetService.resetPassword(values);
     sendEmpty(response, 204, { 'Set-Cookie': refreshCookie('', 0) });
   },
 

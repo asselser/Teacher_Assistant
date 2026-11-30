@@ -88,3 +88,15 @@ export async function signOut() {
     accessToken = '';
   }
 }
+
+export function clearSession() {
+  accessToken = '';
+}
+
+export async function requestPasswordReset(values) {
+  return send('/api/auth/password/forgot', { method: 'POST', body: values, withAuth: false });
+}
+
+export async function resetPassword(values) {
+  return send('/api/auth/password/reset', { method: 'POST', body: values, withAuth: false });
+}

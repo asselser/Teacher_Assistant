@@ -32,6 +32,11 @@ export function validateSubjectInput(input) {
   return { value: error ? null : { name }, error };
 }
 
+// bcrypt only uses the first 72 bytes, so longer passwords are rejected instead of silently truncated.
+function isValidNewPassword(password) {
+  return password.length >= 8 && new TextEncoder().encode(password).length <= 72;
+}
+
 export function validateRegistration(input) {
   const values = {
     firstName: readText(input.firstName),
@@ -44,8 +49,7 @@ export function validateRegistration(input) {
   if (!values.firstName || values.firstName.length > 50) fieldErrors.firstName = 'firstNameInvalid';
   if (!values.lastName || values.lastName.length > 50) fieldErrors.lastName = 'lastNameInvalid';
   if (!emailPattern.test(values.email) || values.email.length > 120) fieldErrors.email = 'emailInvalid';
-  // bcrypt only uses the first 72 bytes, so longer passwords are rejected instead of silently truncated.
-  if (values.password.length < 8 || new TextEncoder().encode(values.password).length > 72) fieldErrors.password = 'passwordInvalid';
+  if (!isValidNewPassword(values.password)) fieldErrors.password = 'passwordInvalid';
 
   return { values, fieldErrors };
 }
@@ -56,6 +60,32 @@ export function validateSignIn(input) {
 
   if (!emailPattern.test(values.email)) fieldErrors.email = 'signInEmail';
   if (!values.password) fieldErrors.password = 'signInPassword';
+
+  return { values, fieldErrors };
+}
+
+// `language` chooses the language of the reset email.
+export function validatePasswordResetRequest(input) {
+  const values = { email: readText(input.email).toLowerCase(), language: readText(input.language) };
+  const fieldErrors = {};
+
+  if (!emailPattern.test(values.email) || values.email.length > 120) fieldErrors.email = 'emailInvalid';
+  if (!supportedLanguages.includes(values.language)) fieldErrors.language = 'languageInvalid';
+
+  return { values, fieldErrors };
+}
+
+export function validatePasswordReset(input) {
+  const values = {
+    token: readText(input.token),
+    password: readPassword(input.password),
+    confirmPassword: readPassword(input.confirmPassword)
+  };
+  const fieldErrors = {};
+
+  if (!/^[A-Za-z0-9_-]{43}$/.test(values.token)) fieldErrors.token = 'resetLinkInvalid';
+  if (!isValidNewPassword(values.password)) fieldErrors.password = 'passwordInvalid';
+  else if (values.confirmPassword !== values.password) fieldErrors.confirmPassword = 'passwordMismatch';
 
   return { values, fieldErrors };
 }

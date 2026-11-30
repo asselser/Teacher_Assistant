@@ -33,12 +33,13 @@ model User {
   lastFailedLoginAt   DateTime? @map("last_failed_login_at") @db.Timestamptz(6)
   lockedUntil         DateTime? @map("locked_until") @db.Timestamptz(6)
 
-  refreshTokens   RefreshToken[]
-  teacherSubjects TeacherSubject[]
-  classGroups     ClassGroup[]
-  lessonPlans     LessonPlan[]
-  quizzes         Quiz[]
-  flashcardDecks  FlashcardDeck[]
+  refreshTokens       RefreshToken[]
+  passwordResetTokens PasswordResetToken[]
+  teacherSubjects     TeacherSubject[]
+  classGroups         ClassGroup[]
+  lessonPlans         LessonPlan[]
+  quizzes             Quiz[]
+  flashcardDecks      FlashcardDeck[]
 
   @@map("users")
 }
@@ -58,6 +59,22 @@ model RefreshToken {
 
   @@index([userId], type: BTree)
   @@map("refresh_tokens")
+}
+
+/// v0.3: one-time password reset links (FR-23, FR-24). Only the SHA-256 hash is stored.
+/// A token is valid for 30 minutes and is spent by setting used_at.
+model PasswordResetToken {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash") @db.Char(64)
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([userId, createdAt], type: BTree)
+  @@map("password_reset_tokens")
 }
 
 model Subject {

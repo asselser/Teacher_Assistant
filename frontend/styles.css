@@ -70,6 +70,7 @@ select[aria-invalid="true"], input[aria-invalid="true"] { border-color: #a3301f;
 .auth-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; padding-bottom: 1.5rem; border-bottom: 1px solid var(--line); }
 .status-error { color: #7d2417; background: #fbe9e5; border-left-color: #a3301f; }
 .form-actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; }
+.form-actions-split { flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
 select, input { width: 100%; min-width: 0; padding: 0.75rem 0.85rem; color: var(--ink); background: white; border: 1px solid #b9cbc9; border-radius: 0.35rem; font: inherit; }
 select:focus-visible, input:focus-visible { outline: 3px solid var(--warm); outline-offset: 3px; }
 .status-message { min-height: 3rem; display: flex; align-items: center; padding: 0.75rem 1rem; margin-bottom: 1.5rem; color: var(--accent-dark); background: var(--accent-soft); border-left: 0.25rem solid var(--accent); font-weight: 700; }
