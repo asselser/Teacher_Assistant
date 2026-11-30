@@ -26,7 +26,7 @@ Open the local URL printed by Vite. Vite forwards `/api/*` requests to the API s
 - Prefer native HTML semantics over custom interaction patterns.
 - Validate user input before modifying application state.
 - Keep state changes in small, named functions.
-- Render generated lesson-plan cards from React state rather than manually patching the DOM.
+- Render the generated lesson plan from React state rather than manually patching the DOM.
 - Preserve keyboard access, visible focus, and live feedback with every UI change.
 - Use ASCII by default and keep comments limited to non-obvious state or DOM interactions.
 
@@ -63,7 +63,7 @@ Defines the page metadata and the React mount point; it loads the JSX entry thro
 
 ### `frontend/styles.css`
 
-Defines design tokens, typography, educational color contrast, responsive card-grid layout, form states, focus states, and the mobile breakpoint at 560px.
+Defines design tokens, typography, educational color contrast, the single lesson-plan document layout, form states, focus states, and the mobile breakpoint at 560px.
 
 ### `frontend/app.jsx`
 
@@ -133,7 +133,7 @@ npm run db:seed
 6. Submit with an empty topic and confirm the helpful message appears and focus returns to the topic input.
 7. Enter a topic without choosing a grade, submit, and confirm the grade error appears under the grade selector and focus moves to it.
 8. Select a grade, enter a topic, and generate the lesson plan with the button below the fields.
-9. Confirm six stage cards show the selected grade as the target grade, plus learning objectives, duration, and key activities. Switch the language and confirm the plan is rebuilt in it.
+9. Confirm one continuous lesson plan appears: topic, subject, grade and 45-minute total, all learning objectives, then the six stages of the lesson flow, each with its duration and key activities. Switch the language and confirm the plan is rebuilt in it.
 10. Confirm the status message and stage count update.
 11. Repeat the pass at a narrow mobile width.
 12. Navigate through the controls with the keyboard and confirm visible focus.

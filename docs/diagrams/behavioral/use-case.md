@@ -143,9 +143,9 @@ flowchart TB
 | Actor(s) | Teacher (primary), External content / AI service (secondary) |
 | Preconditions | The generator page is loaded (FR-01). Today no login is needed. From v0.3, the server-side version requires an authenticated session. |
 | Trigger | Teacher presses **Generate Lesson Plan** |
-| Main flow | 1. Teacher selects a subject. 2. Teacher types a topic. 3. Teacher submits the form. 4. The system validates the topic (includes UC-02). 5. The system shows "Building lesson plan modules..." in the live region and disables the button. 6. The system requests content from the external service. 7. The system maps up to six results to modules with title, subject, target grade, objectives, duration and activities. 8. The system renders the module cards and announces "Generated N lesson plan modules for <topic>." |
+| Main flow | 1. Teacher selects a subject. 2. Teacher types a topic. 3. Teacher submits the form. 4. The system validates the topic (includes UC-02). 5. The system shows "Building lesson plan modules..." in the live region and disables the button. 6. The system requests content from the external service. 7. The system maps up to six results to modules with title, subject, target grade, objectives, duration and activities. 8. The system renders the modules as one continuous lesson plan and announces "Generated N lesson plan modules for <topic>." |
 | Alternative / exception flows | 4a. Topic invalid: see UC-02, and generation stops. 6a. Service fails or returns non-2xx: extended by UC-03. 3a. A request is already running: the submit is ignored. |
-| Postconditions | Success: 1 to 6 module cards are visible, and the module count is updated. Nothing is persisted (in-memory only). |
+| Postconditions | Success: one lesson plan with 1 to 6 stages is visible, and the module count is updated. Nothing is persisted (in-memory only). |
 | Includes / Extends | Includes UC-02. Extended by UC-03. |
 | Related FRs | FR-01, FR-04, FR-05 |
 
@@ -171,7 +171,7 @@ flowchart TB
 | Trigger | The network fails, or the service returns a non-2xx status. |
 | Main flow | 1. The system catches the error. 2. The system clears the previously generated modules. 3. The system announces "Unable to generate the lesson plan. <reason>" in the live region. 4. The system re-enables the button. |
 | Alternative / exception flows | none |
-| Postconditions | 0 module cards are visible. The teacher can retry. |
+| Postconditions | No lesson plan is visible. The teacher can retry. |
 | Includes / Extends | Extends UC-01 at the extension point "content request failed" |
 | Related FRs | FR-06 |
 

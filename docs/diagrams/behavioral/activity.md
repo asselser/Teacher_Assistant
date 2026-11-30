@@ -46,12 +46,12 @@ flowchart TB
         U3["Live region: 'Enter a topic before<br/>generating a lesson plan.'<br/>focus topic field"]
         U4["Live region: 'Building lesson plan<br/>modules...' and disable button"]
         U5["POST /api/lesson-plans/generate<br/>Authorization: Bearer JWT"]
-        U6["Render up to 6 module cards<br/>Live region: 'Generated N modules'"]
+        U6["Render one lesson plan<br/>with up to 6 stages<br/>Live region: 'Generated N modules'"]
         U7["Teacher reviews modules,<br/>picks objectives, presses Save"]
         U8["POST /api/lesson-plans<br/>Bearer JWT + JSON body"]
         U9["Live region: 'Lesson plan saved<br/>as draft.' and show in My plans"]
         UE1["Live region: 'Your session has<br/>expired. Please log in.'<br/>show login form"]
-        UE2["Clear module cards<br/>Live region: 'Unable to generate<br/>the lesson plan.'"]
+        UE2["Clear the lesson plan<br/>Live region: 'Unable to generate<br/>the lesson plan.'"]
         UE3["Live region shows field or<br/>constraint error, keeps modules<br/>for correction"]
         Stop(("End"))
     end
@@ -95,7 +95,7 @@ flowchart TB
 | Step in diagram | Prototype behaviour (Implemented) |
 | --- | --- |
 | U5 → G1 → G2 → B1 | The browser calls `GET https://jsonplaceholder.typicode.com/posts` directly. There is no token and no gateway. |
-| B2 "no" → UE2 | A network error or non-2xx response clears the cards and announces "Unable to generate the lesson plan. …" (FR-06). |
+| B2 "no" → UE2 | A network error or non-2xx response clears the lesson plan and announces "Unable to generate the lesson plan. …" (FR-06). |
 | B3 | Mapping to 6 modules runs in the browser (`loadDashboardData` in `app.jsx`). |
 | U7 → B13 (save) | Not available. There is no Save button yet. |
 

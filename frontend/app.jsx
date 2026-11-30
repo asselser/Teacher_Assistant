@@ -7,7 +7,7 @@ import {
   validateRegistration,
   validateSignIn
 } from '../shared/validation.js';
-import { gradeLabel, subjectLabel, supportedLanguages } from '../shared/lessonTemplates.js';
+import { gradeLabel, minutesLabel, subjectLabel, supportedLanguages } from '../shared/lessonTemplates.js';
 import * as apiClient from './apiClient.js';
 import { apiRequest } from './apiClient.js';
 import { translations } from './translations.js';
@@ -255,7 +255,6 @@ function AuthPage({ notice, onAuthenticated }) {
   return (
     <main className="page-shell page-content auth-page">
       <section className="hero" aria-labelledby="page-title">
-        <p className="eyebrow">{t.auth.step}</p>
         <h1 id="page-title">{t.auth.heading}</h1>
         <p className="hero-copy">{t.auth.intro}</p>
       </section>
@@ -322,27 +321,27 @@ function SubjectPicker({ subjects, subjectChoice, customSubject, onChoiceChange,
   );
 }
 
-function LessonPlanCard({ plan, subject, topic }) {
+// Shows all generated stages as one continuous lesson plan instead of separate cards.
+function LessonPlanDocument({ modules, subject, request }) {
   const { language, t } = useLanguage();
-  const details = [
-    [t.planner.targetGrade, plan.targetGrade],
-    [t.planner.objectives, plan.objectives],
-    [t.planner.duration, plan.duration],
-    [t.planner.activities, plan.activities]
-  ];
+  const totalMinutes = modules.reduce((sum, module) => sum + module.minutes, 0);
 
   return (
-    <article className="lesson-card">
-      <h3>{plan.title}</h3>
-      <p className="lesson-subject">{subjectLabel(subject, language)} | {topic}</p>
-      <dl className="lesson-details">
-        {details.map(([label, value]) => (
-          <div className="detail-row" key={label}>
-            <dt className="detail-label">{label}</dt>
-            <dd className="detail-value">{value}</dd>
-          </div>
-        ))}
-      </dl>
+    <article className="lesson-plan">
+      <h3>{request.topic}</h3>
+      <p className="lesson-subject">
+        {subjectLabel(subject, language)} | {gradeLabel(request.grade, language)} | {minutesLabel(totalMinutes, language)}
+      </p>
+      <h4>{t.planner.objectives}</h4>
+      <ul className="lesson-objectives">
+        {modules.map((module) => <li key={module.id}>{module.objectives}</li>)}
+      </ul>
+      <h4>{t.planner.lessonFlow}</h4>
+      {modules.map((module) => (
+        <p className="lesson-step" key={module.id}>
+          <strong>{module.title} ({module.duration}).</strong> {module.activities}
+        </p>
+      ))}
     </article>
   );
 }
@@ -534,10 +533,8 @@ function LessonPlanner({ user, initialMessage, onUserUpdated }) {
       </form>
 
       <StatusMessage message={statusMessage} />
-      <div className="card-grid" aria-live="polite" aria-label={t.planner.plansLabel}>
-        {plans.map((plan) => (
-          <LessonPlanCard key={plan.id} plan={plan} subject={planSubject} topic={lastRequest.topic} />
-        ))}
+      <div aria-live="polite" aria-label={t.planner.plansLabel}>
+        {plans.length > 0 && <LessonPlanDocument modules={plans} subject={planSubject} request={lastRequest} />}
       </div>
     </section>
   );
@@ -549,7 +546,6 @@ function PlannerPage({ user, initialMessage, onUserUpdated }) {
   return (
     <main className="page-shell page-content">
       <section className="hero" aria-labelledby="page-title">
-        <p className="eyebrow">{t.planner.step}</p>
         <h1 id="page-title">{t.planner.heading}</h1>
         <p className="hero-copy">{t.planner.intro}</p>
       </section>

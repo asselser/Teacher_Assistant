@@ -29,7 +29,7 @@ export function gradeLabel(grade, language) {
   return `Grade ${grade}`;
 }
 
-function minutesLabel(minutes, language) {
+export function minutesLabel(minutes, language) {
   return language === 'en' ? `${minutes} minutes` : `${minutes} минут`;
 }
 
@@ -155,10 +155,11 @@ export function buildLessonModules({ subject, grade, topic, language }) {
     const text = stage[language];
     return {
       id: index + 1,
-      title: `${index + 1}. ${text.title}`,
+      title: text.title,
       targetGrade: gradeLabel(grade, language),
       objectives: fillTemplate(text.objectives, values),
       duration: minutesLabel(stage.minutes, language),
+      minutes: stage.minutes,
       activities: fillTemplate(text.activities, values)
     };
   });

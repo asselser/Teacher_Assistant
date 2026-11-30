@@ -9,7 +9,6 @@ export const translations = {
     home: 'Teacher Assistant басты беті',
     signOut: 'Шығу',
     auth: {
-      step: '1-қадам, барлығы 2',
       heading: 'Қош келдіңіз, ұстаз!',
       intro: 'Аккаунт ашыңыз немесе кіріңіз. Содан кейін сабақ жоспарын құруға өтесіз.',
       panelEyebrow: 'Мұғалім аккаунты',
@@ -26,7 +25,6 @@ export const translations = {
       wait: 'Күте тұрыңыз...'
     },
     planner: {
-      step: '2-қадам, барлығы 2',
       heading: 'Есте қалатын сабақ құрыңыз.',
       intro: 'Пәнді, сыныпты және тақырыпты таңдап, келесі сабаққа дайын жоспар алыңыз.',
       studioEyebrow: 'Сабақ жоспарлау',
@@ -45,10 +43,8 @@ export const translations = {
       noPlans: 'Жоспар әлі жоқ',
       stageCount: (count) => `${count} кезең`,
       plansLabel: 'Құрылған сабақ жоспары',
-      targetGrade: 'Сынып',
       objectives: 'Оқу мақсаттары',
-      duration: 'Ұзақтығы',
-      activities: 'Негізгі әрекеттер'
+      lessonFlow: 'Сабақ барысы'
     },
     status: {
       checking: 'Аккаунт тексерілуде...',
@@ -112,7 +108,6 @@ export const translations = {
     home: 'Главная страница Teacher Assistant',
     signOut: 'Выйти',
     auth: {
-      step: 'Шаг 1 из 2',
       heading: 'Добро пожаловать, учитель!',
       intro: 'Создайте аккаунт или войдите. Затем вы перейдёте к созданию плана урока.',
       panelEyebrow: 'Аккаунт учителя',
@@ -129,7 +124,6 @@ export const translations = {
       wait: 'Подождите...'
     },
     planner: {
-      step: 'Шаг 2 из 2',
       heading: 'Создайте урок, который запомнится.',
       intro: 'Выберите предмет, класс и тему, чтобы получить готовую основу для следующего урока.',
       studioEyebrow: 'Планирование урока',
@@ -151,10 +145,8 @@ export const translations = {
         return `${count} ${forms[russianPlural.select(count)]}`;
       },
       plansLabel: 'Созданный план урока',
-      targetGrade: 'Класс',
       objectives: 'Цели обучения',
-      duration: 'Длительность',
-      activities: 'Основные действия'
+      lessonFlow: 'Ход урока'
     },
     status: {
       checking: 'Проверяем аккаунт...',
@@ -218,7 +210,6 @@ export const translations = {
     home: 'Teacher Assistant home',
     signOut: 'Sign Out',
     auth: {
-      step: 'Step 1 of 2',
       heading: 'Welcome, teacher.',
       intro: 'Create your account or sign in. Next, you will go to the lesson planner.',
       panelEyebrow: 'Teacher account',
@@ -235,7 +226,6 @@ export const translations = {
       wait: 'Please wait...'
     },
     planner: {
-      step: 'Step 2 of 2',
       heading: 'Build a lesson worth remembering.',
       intro: 'Choose a subject, grade, and topic to create a practical starting point for your next class.',
       studioEyebrow: 'Lesson planning studio',
@@ -254,10 +244,8 @@ export const translations = {
       noPlans: 'No plans generated',
       stageCount: (count) => `${count} ${count === 1 ? 'stage' : 'stages'}`,
       plansLabel: 'Generated lesson plan',
-      targetGrade: 'Target grade',
       objectives: 'Learning objectives',
-      duration: 'Duration',
-      activities: 'Key activities'
+      lessonFlow: 'Lesson flow'
     },
     status: {
       checking: 'Checking your account...',
