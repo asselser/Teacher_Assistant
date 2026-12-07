@@ -7,7 +7,7 @@ Sequence diagrams show the order of messages between objects for one scenario. T
 3. **SEQ-3: Teacher resets a forgotten password** (`POST /api/auth/password/forgot`, then `POST /api/auth/password/reset`).
 4. **SEQ-4: Teacher lists, reads and deletes owned plans** (`GET /api/lesson-plans`, `GET /api/lesson-plans/{id}`, `DELETE /api/lesson-plans/{id}`).
 
-**Status:** All four sequences describe implemented API routes. The frontend refreshes once on `401`; it currently has no saved-plan list/detail/delete screens. Endpoints and status codes match the SRS API table ([specifications.md §7.1](../../specifications.md#71-rest-api-surface-implemented-and-planned)) and the [activity diagram](../behavioral/activity.md).
+**Status:** All four sequences describe implemented API routes. The frontend refreshes once on `401` and provides the saved-plan list, detail and confirmed-delete views. Endpoints and status codes match the SRS API table ([specifications.md §7.1](../../specifications.md#71-rest-api-surface-implemented-and-planned)) and the [activity diagram](../behavioral/activity.md).
 
 ## SEQ-1: Teacher generates and saves a lesson plan
 
@@ -252,10 +252,10 @@ sequenceDiagram
 | --- | --- | --- |
 | Client-side topic check (SEQ-1 step 2) | FR-02, FR-03 | Implemented (in the generator form today) |
 | `POST /api/lesson-plans/generate` → `200` with saved plan and modules | FR-04, FR-10, UC-07 | Implemented |
-| `GET /api/lesson-plans` → `200` (own plans, newest first) | FR-13, UC-10 | Implemented (API; UI planned) |
-| `GET /api/lesson-plans/{id}` → `200` / `404` | FR-13, UC-10 | Implemented (author-scoped) |
-| `DELETE /api/lesson-plans/{id}` → `204` / `404` / `409` | FR-19, UC-17 | Implemented (author-scoped) |
-| Live-region updates in every branch | FR-05, FR-06, NFR-AC1 | Implemented (existing generation UI) |
+| `GET /api/lesson-plans` → `200` (own plans, newest first) | FR-13, UC-10 | Implemented (API and UI) |
+| `GET /api/lesson-plans/{id}` → `200` / `404` | FR-13, UC-10 | Implemented (author-scoped API and UI) |
+| `DELETE /api/lesson-plans/{id}` → `204` / `404` / `409` | FR-19, UC-17 | Implemented (author-scoped API and confirmed UI) |
+| Live-region updates in every branch | FR-05, FR-06, NFR-AC1 | Implemented (generation and saved-plan UI) |
 | `401` + `opt` refresh | FR-09, NFR-S2, UC-05/UC-06 | Implemented (`frontend/apiClient.js`) |
 | `400` shared request / UUID validation | FR-02, FR-03, FR-10, FR-13 | Implemented |
 | `409` for non-draft or scheduled deletion | FR-19 | Implemented |

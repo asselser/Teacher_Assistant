@@ -268,16 +268,16 @@ flowchart TB
 | Includes / Extends | none |
 | Related FRs | FR-12 |
 
-### UC-10 Browse My Plans: Implemented (API)
+### UC-10 Browse My Plans: Implemented
 
 | Field | Value |
 | --- | --- |
 | Actor(s) | Teacher |
 | Preconditions | Authenticated |
 | Trigger | Teacher opens **My plans** |
-| Main flow | 1. The caller sends `GET /api/lesson-plans`. 2. The server returns the caller's plans newest first. 3. The caller can retrieve one of their plans with `GET /api/lesson-plans/{id}`. |
-| Alternative / exception flows | 2a. No plans: an empty list is returned. 3a. A missing or other teacher's plan returns `404`. |
-| Postconditions | none (read only) |
+| Main flow | 1. The UI shows loading feedback and sends `GET /api/lesson-plans`. 2. The server returns the caller's plans newest first. 3. The UI shows the list; selecting **Open plan** sends `GET /api/lesson-plans/{id}` and displays the saved modules. |
+| Alternative / exception flows | 1a. The request fails: an error and retry control are shown. 2a. No plans: the UI shows "No plans yet." 3a. A missing or other teacher's plan returns `404`. |
+| Postconditions | The selected saved plan is displayed, or the teacher sees the empty or error state. |
 | Includes / Extends | none |
 | Related FRs | FR-13 |
 
@@ -359,15 +359,15 @@ flowchart TB
 | Includes / Extends | Includes UC-05 |
 | Related FRs | FR-18 |
 
-### UC-17 Delete Draft Plan: Implemented (API)
+### UC-17 Delete Draft Plan: Implemented
 
 | Field | Value |
 | --- | --- |
 | Actor(s) | Teacher (author) |
 | Preconditions | Authenticated author. The plan is `DRAFT` and has never been scheduled. |
-| Trigger | Teacher presses **Delete** and confirms in an on-page dialog |
-| Main flow | 1. The UI sends `DELETE /api/lesson-plans/{id}`. 2. The server deletes the plan. Modules and objective links CASCADE, and quizzes and decks are SET NULL. 3. The server returns `204`, and the UI announces "Draft deleted." |
-| Alternative / exception flows | 2a. A missing or other teacher's plan returns `404`. 2b. A non-draft or scheduled plan returns `409`. |
+| Trigger | Teacher presses **Delete** and confirms the on-page prompt |
+| Main flow | 1. The UI asks the teacher to confirm. 2. On confirmation, the UI sends `DELETE /api/lesson-plans/{id}`. 3. The server deletes the plan. Modules and objective links CASCADE, and quizzes and decks are SET NULL. 4. The server returns `204`, and the UI removes the plan and announces success. |
+| Alternative / exception flows | 1a. The teacher cancels, and the plan remains. 3a. A missing or other teacher's plan returns `404`. 3b. A non-draft or scheduled plan returns `409`, and an error is announced. |
 | Postconditions | The plan and its parts are gone. Linked quizzes and decks remain as standalone. |
 | Includes / Extends | none |
 | Related FRs | FR-19 |
@@ -424,13 +424,13 @@ flowchart TB
 | UC-07 | FR-10 | Implemented (API) | [activity](./activity.md), [sequence](../structural/sequence.md), [state-machine](./state-machine.md) |
 | UC-08 | FR-11 | Planned (v0.3+) | [state-machine](./state-machine.md) |
 | UC-09 | FR-12 | Planned (v0.3+) | [state-machine](./state-machine.md) |
-| UC-10 | FR-13 | Implemented (API; UI planned) | [class-diagram](../structural/class-diagram.md) |
+| UC-10 | FR-13 | Implemented | [class-diagram](../structural/class-diagram.md) |
 | UC-11 | FR-14 | Planned (v0.3+) | [class-diagram](../structural/class-diagram.md) |
 | UC-12 | FR-15 | Planned (v0.3+) | [state-machine](./state-machine.md) |
 | UC-13, UC-14 | FR-16 | Planned (v0.3+) | [class-diagram](../structural/class-diagram.md) |
 | UC-15 | FR-17 | Planned (v0.3+) | [class-diagram](../structural/class-diagram.md) |
 | UC-16 | FR-18 | Planned (v0.3+) | [state-machine](./state-machine.md) |
-| UC-17 | FR-19 | Implemented (API; UI planned) | [state-machine](./state-machine.md) |
+| UC-17 | FR-19 | Implemented | [state-machine](./state-machine.md) |
 | UC-18 | FR-20 | Planned (v0.4+) | [class-diagram](../structural/class-diagram.md) |
 | UC-19 | FR-23 | Implemented | [state-machine](./state-machine.md) (session), [sequence](../structural/sequence.md) (password reset) |
 | UC-20 | FR-24 | Implemented | [state-machine](./state-machine.md) (session), [sequence](../structural/sequence.md) (password reset) |

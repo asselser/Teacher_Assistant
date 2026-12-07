@@ -70,7 +70,7 @@ Defines design tokens, typography, educational color contrast, the single lesson
 
 ### `frontend/app.jsx`
 
-Mounts the React application. `App` owns the language (shared through `LanguageContext`), restores the session with `POST /api/auth/refresh`, and shows either `AuthPage` (create account / sign in / forgot password) or `PlannerPage`. An address with `#reset=<token>` opens `AuthPage` on the new-password form (`ResetPasswordPanel`); after a successful reset the token is removed from the address and the sign-in form opens. `ForgotPasswordPanel` asks for the email and always shows the same "if registered" message. `LanguageSwitcher` in the header changes the language. `SubjectPicker` offers the subjects from `GET /api/subjects` plus "Other", which reveals a text field. The planner saves default subjects immediately, validates subject, grade, and topic, requests the plan from the API, and rebuilds it when the language changes. Status messages are stored as `{ key, params }` so they re-render in the current language.
+Mounts the React application. `App` owns the language (shared through `LanguageContext`), restores the session with `POST /api/auth/refresh`, and shows either `AuthPage` (create account / sign in / forgot password) or `PlannerPage`. An address with `#reset=<token>` opens `AuthPage` on the new-password form (`ResetPasswordPanel`); after a successful reset the token is removed from the address and the sign-in form opens. `ForgotPasswordPanel` asks for the email and always shows the same "if registered" message. `LanguageSwitcher` in the header changes the language. `SubjectPicker` offers the subjects from `GET /api/subjects` plus "Other", which reveals a text field. The planner saves default subjects immediately, validates subject, grade, and topic, saves generated plans through the API, and rebuilds the preview when the language changes. Its **My plans** view loads, opens and confirms deletion of saved drafts. Status messages are stored as `{ key, params }` so they re-render in the current language.
 
 ### `frontend/apiClient.js`
 
@@ -145,10 +145,12 @@ npm run db:seed
 7. Submit with an empty topic and confirm the helpful message appears and focus returns to the topic input.
 8. Enter a topic without choosing a grade, submit, and confirm the grade error appears under the grade selector and focus moves to it.
 9. Select a grade, enter a topic, and generate the lesson plan with the button below the fields.
-10. Confirm one continuous lesson plan appears: topic, subject, grade and 45-minute total, all learning objectives, then the six stages of the lesson flow, each with its duration and key activities. Switch the language and confirm the plan is rebuilt in it.
-11. Confirm the status message and stage count update.
-12. Repeat the pass at a narrow mobile width.
-13. Navigate through the controls with the keyboard and confirm visible focus.
+10. Confirm the live status says the plan was saved, then open **My plans** and confirm the new plan appears.
+11. Open a saved plan and confirm its topic, subject, grade, learning objectives and six lesson stages appear.
+12. Request deletion, cancel once, then confirm deletion and verify the plan disappears.
+13. Confirm loading, empty-list and API-error feedback in **My plans**.
+14. Switch the language and confirm all navigation, status, list and confirmation text changes.
+15. Repeat the pass at wide and narrow mobile widths, and navigate with the keyboard to confirm visible focus.
 
 ## 6. Change Workflow
 
@@ -167,7 +169,7 @@ After editing:
 
 ## 7. Known Limitations
 
-- Generated plans and their modules are saved by the API in `lesson_plans` and `lesson_plan_modules`. The current frontend does not yet show a saved-plan list or detail view; its displayed plan is still React state and clears on page refresh.
+- Generated plans and their modules are saved by the API in `lesson_plans` and `lesson_plan_modules`. The current generator preview is React state and clears on page refresh; saved plans can be reopened from **My plans**.
 - Password reset emails are only really sent when `SMTP_*` is configured; otherwise the link is printed in the API console. There is no email verification or account deletion yet.
 - After a password reset, access tokens already issued on other devices keep working until they expire (at most 15 minutes); their refresh tokens are revoked immediately.
 - A custom subject typed in the planner is saved only when a lesson plan is generated; leaving the page before that keeps the previous subject. Custom subjects become rows in the shared `subjects` table.

@@ -19,7 +19,7 @@ Student: Shattyk Rahmetolla, Assel Sergazy
 | **Deliverable 3: SRS and UML (v0.3.0)**: талаптар, персоналар, use case, activity, state machine, CRC, class, sequence диаграммалары | ✅ **Дайын, осы нұсқа** |
 | Backend API (Node.js, PostgreSQL + Prisma) және JWT аутентификациясы (FR-07…FR-09) | ✅ Дайын |
 | Құпиясөзді email сілтемесі арқылы қалпына келтіру (FR-23, FR-24) | ✅ Дайын |
-| ҚМЖ-ны жасау кезінде сақтау, тізімдеу, көру және өшіру (FR-10, FR-13, FR-19 API) | ✅ API дайын; интерфейсті басқару кейінгі кезеңде |
+| ҚМЖ-ны жасау кезінде сақтау, тізімдеу, көру және өшіру (FR-10, FR-13, FR-19) | ✅ API және интерфейс дайын |
 | Презентация, жұмыс парағы, оқушы аккаунттары | 🗓 Жоспарда |
 
 **v0.3.0 нұсқасында не жасалды:**
@@ -37,7 +37,7 @@ Student: Shattyk Rahmetolla, Assel Sergazy
 - CHECK шектеулері бар SQL миграциясы және сынақ деректері (`prisma/migrations/`, `prisma/seed.sql`).
 - Алғашқы 3 кестелік ERD нормализацияланып, жаңа схемаға ауыстырылды. Ескі нұсқа [docs/legacy/](./docs/legacy/) папкасында сақталған.
 
-**Шектеу:** жоспарлар дерекқорда сақталады, бірақ қазіргі интерфейсте сақталған жоспарлар тізімі мен жеке жоспарын ашу беті әлі жоқ. Генерацияланған жоспардың ағымдағы көрінісі браузер жадында сақталады.
+**Шектеу:** генерацияланған жоспардың көрінісі браузер жаңартылғанда тазарады, бірақ сақталған нұсқасын «Менің жоспарларым» бөлімінен қайта ашуға болады.
 
 ### Frontend development
 
@@ -82,7 +82,7 @@ The relational design (Deliverable 2, release `v0.2.0`) targets **PostgreSQL 16*
    npm run db:seed       # load fictional sample data from prisma/seed.sql
    ```
 
-The API stores accounts, refresh tokens, each teacher's subjects, and generated lesson plans with their ordered modules in this database. The current frontend does not yet offer a saved-plan list/detail view. The seed users cannot sign in because their password hashes are placeholders; create a new account instead.
+The API stores accounts, refresh tokens, each teacher's subjects, and generated lesson plans with their ordered modules in this database. The planner's **My plans** view lists, opens, and deletes eligible saved drafts. The seed users cannot sign in because their password hashes are placeholders; create a new account instead.
 
 ### Repository map
 

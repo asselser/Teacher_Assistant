@@ -67,9 +67,17 @@ function usePageTitle(pageTitle) {
   }, [pageTitle]);
 }
 
-function StatusMessage({ message }) {
+function StatusMessage({ message, isError = false }) {
   const { language, t } = useLanguage();
-  return <div className="status-message" role="status" aria-live="polite">{formatMessage(t, language, message)}</div>;
+  return (
+    <div
+      className={`status-message${isError ? ' status-error' : ''}`}
+      role={isError ? 'alert' : 'status'}
+      aria-live={isError ? 'assertive' : 'polite'}
+    >
+      {formatMessage(t, language, message)}
+    </div>
+  );
 }
 
 function FieldError({ id, code }) {
@@ -519,13 +527,13 @@ function SubjectPicker({ subjects, subjectChoice, customSubject, onChoiceChange,
 }
 
 // Shows all generated stages as one continuous lesson plan instead of separate cards.
-function LessonPlanDocument({ modules, subject, request }) {
+function LessonPlanDocument({ modules, subject, request, headingRef }) {
   const { language, t } = useLanguage();
   const totalMinutes = modules.reduce((sum, module) => sum + module.minutes, 0);
 
   return (
     <article className="lesson-plan">
-      <h3>{request.topic}</h3>
+      <h3 ref={headingRef} tabIndex={headingRef ? '-1' : undefined}>{request.topic}</h3>
       <p className="lesson-subject">
         {subjectLabel(subject, language)} | {gradeLabel(request.grade, language)} | {minutesLabel(totalMinutes, language)}
       </p>
@@ -555,11 +563,27 @@ function LessonPlanner({ user, initialMessage, onUserUpdated }) {
   const [topic, setTopic] = useState('');
   const [topicError, setTopicError] = useState('');
   const [plans, setPlans] = useState([]);
+  const [savedPlans, setSavedPlans] = useState([]);
+  const [currentView, setCurrentView] = useState('generate');
+  const [selectedSavedPlan, setSelectedSavedPlan] = useState(null);
+  const [savedPlanToOpenId, setSavedPlanToOpenId] = useState('');
+  const [pendingDeletePlan, setPendingDeletePlan] = useState(null);
+  const [savedPlansError, setSavedPlansError] = useState('');
+  const [savedPlanError, setSavedPlanError] = useState('');
   const [lastRequest, setLastRequest] = useState(null);
   const [planSubject, setPlanSubject] = useState(null);
   const [statusMessage, setStatusMessage] = useState(initialMessage);
   const [isLoading, setIsLoading] = useState(false);
+  const [isLoadingSavedPlans, setIsLoadingSavedPlans] = useState(false);
+  const [isLoadingSavedPlan, setIsLoadingSavedPlan] = useState(false);
+  const [deletingPlanId, setDeletingPlanId] = useState('');
+  const [shouldFocusPlansHeading, setShouldFocusPlansHeading] = useState(false);
   const formRef = useRef(null);
+  const savedPlansHeadingRef = useRef(null);
+  const savedPlanDetailHeadingRef = useRef(null);
+  const savedPlanFeedbackRef = useRef(null);
+  const deleteConfirmationRef = useRef(null);
+  const deleteTriggerRef = useRef(null);
   const recordCount = lastRequest ? t.planner.stageCount(plans.length) : t.planner.noPlans;
 
   // The default subject list comes from the subjects table.
@@ -624,13 +648,13 @@ function LessonPlanner({ user, initialMessage, onUserUpdated }) {
       setPlanSubject(subject);
       onUserUpdated(updatedUser);
       setStatusMessage({
-        key: 'generated',
+        key: 'saved',
         params: { topic: lessonRequest.topic, grade: lessonRequest.grade, count: modules.length }
       });
     } catch (error) {
       setPlans([]);
       setLastRequest(null);
-      setStatusMessage({ key: 'generateFailed', params: { reasonCode: error.code } });
+      setStatusMessage({ key: 'saveFailed', params: { reasonCode: error.code } });
     } finally {
       setIsLoading(false);
     }
@@ -643,11 +667,93 @@ function LessonPlanner({ user, initialMessage, onUserUpdated }) {
       setPlans(buildLessonModules({ ...translatedRequest, subject: planSubject }));
       setLastRequest(translatedRequest);
       setStatusMessage({
-        key: 'generated',
+        key: 'saved',
         params: { topic: translatedRequest.topic, grade: translatedRequest.grade, count: plans.length }
       });
     }
   }, [language]);
+
+  async function loadSavedPlans() {
+    setIsLoadingSavedPlans(true);
+    setSavedPlansError('');
+    try {
+      const { lessonPlans } = await apiRequest('/api/lesson-plans');
+      setSavedPlans(lessonPlans);
+    } catch (error) {
+      setSavedPlansError(error.code);
+    } finally {
+      setIsLoadingSavedPlans(false);
+    }
+  }
+
+  async function showSavedPlans() {
+    setCurrentView('saved');
+    setSelectedSavedPlan(null);
+    setSavedPlanError('');
+    savedPlansHeadingRef.current?.focus();
+    await loadSavedPlans();
+  }
+
+  async function openSavedPlan(planId) {
+    setSavedPlanToOpenId(planId);
+    setSelectedSavedPlan(null);
+    setSavedPlanError('');
+    setIsLoadingSavedPlan(true);
+    try {
+      const { lessonPlan } = await apiRequest(`/api/lesson-plans/${planId}`);
+      setSelectedSavedPlan(lessonPlan);
+    } catch (error) {
+      setSavedPlanError(error.code);
+    } finally {
+      setIsLoadingSavedPlan(false);
+    }
+  }
+
+  function askToDeletePlan(plan, event) {
+    deleteTriggerRef.current = event.currentTarget;
+    setPendingDeletePlan(plan);
+  }
+
+  function cancelDeletePlan() {
+    setPendingDeletePlan(null);
+    deleteTriggerRef.current?.focus();
+  }
+
+  async function confirmDeletePlan() {
+    if (!pendingDeletePlan || deletingPlanId) return;
+    const planToDelete = pendingDeletePlan;
+    setDeletingPlanId(planToDelete.id);
+    try {
+      await apiRequest(`/api/lesson-plans/${planToDelete.id}`, { method: 'DELETE' });
+      setSavedPlans((currentPlans) => currentPlans.filter((plan) => plan.id !== planToDelete.id));
+      setSelectedSavedPlan((currentPlan) => currentPlan?.id === planToDelete.id ? null : currentPlan);
+      setPendingDeletePlan(null);
+      setStatusMessage({ key: 'planDeleted' });
+      setShouldFocusPlansHeading(true);
+    } catch (error) {
+      setStatusMessage({ key: 'deleteFailed', params: { reasonCode: error.code } });
+    } finally {
+      setDeletingPlanId('');
+    }
+  }
+
+  useEffect(() => {
+    if (pendingDeletePlan) deleteConfirmationRef.current?.focus();
+  }, [pendingDeletePlan]);
+
+  useEffect(() => {
+    if (!shouldFocusPlansHeading) return;
+    savedPlansHeadingRef.current?.focus();
+    setShouldFocusPlansHeading(false);
+  }, [shouldFocusPlansHeading]);
+
+  useEffect(() => {
+    if (selectedSavedPlan) savedPlanDetailHeadingRef.current?.focus();
+  }, [selectedSavedPlan]);
+
+  useEffect(() => {
+    if (savedPlanError) savedPlanFeedbackRef.current?.focus();
+  }, [savedPlanError]);
 
   async function handleGenerate(event) {
     event.preventDefault();
@@ -674,72 +780,227 @@ function LessonPlanner({ user, initialMessage, onUserUpdated }) {
     await requestPlans(values);
   }
 
+  const isStatusError = ['saveFailed', 'deleteFailed', 'subjectsFailed', 'subjectSaveFailed'].includes(statusMessage.key);
+  const shouldShowStatus = currentView === 'generate' || ['planDeleted', 'deleteFailed'].includes(statusMessage.key);
+  const savedPlanDetailModules = selectedSavedPlan?.modules.map((module) => ({
+    id: module.id,
+    title: module.title,
+    objectives: module.objectives,
+    minutes: module.durationMinutes,
+    duration: minutesLabel(module.durationMinutes, language),
+    activities: module.activity
+  }));
+  const locale = { kk: 'kk-KZ', ru: 'ru-RU', en: 'en-US' }[language];
+
   return (
-    <section className="planner" aria-labelledby="planner-title">
-      <div className="section-heading">
-        <div>
-          <p className="eyebrow">{t.planner.studioEyebrow}</p>
-          <h2 id="planner-title">{t.planner.studioTitle}</h2>
-        </div>
-        <p className="record-count">{recordCount}</p>
-      </div>
+    <section className="planner" aria-label={t.planner.plannerArea}>
+      <nav className="planner-navigation" aria-label={t.planner.viewNavigation}>
+        <button
+          className="planner-nav-button"
+          type="button"
+          aria-current={currentView === 'generate' ? 'page' : undefined}
+          onClick={() => setCurrentView('generate')}
+        >
+          {t.planner.generateView}
+        </button>
+        <button
+          className="planner-nav-button"
+          type="button"
+          aria-current={currentView === 'saved' ? 'page' : undefined}
+          onClick={showSavedPlans}
+        >
+          {t.planner.myPlansView}
+        </button>
+      </nav>
 
-      <form className="plan-form" id="plan-form" ref={formRef} onSubmit={handleGenerate} noValidate>
-        <SubjectPicker
-          subjects={subjects}
-          subjectChoice={subjectChoice}
-          customSubject={customSubject}
-          onChoiceChange={handleSubjectChoiceChange}
-          onCustomChange={handleCustomSubjectChange}
-          disabled={isSavingSubject}
-          errorCode={subjectError}
-        />
-        <div className="field-group">
-          <label htmlFor="grade-select">{t.planner.grade}</label>
-          <select
-            id="grade-select"
-            name="grade"
-            value={grade}
-            onChange={handleGradeChange}
-            aria-invalid={gradeError ? 'true' : 'false'}
-            aria-describedby={gradeError ? 'grade-error' : undefined}
-            aria-required="true"
-          >
-            <option value="">{t.planner.selectGrade}</option>
-            {gradeOptions.map((gradeOption) => (
-              <option key={gradeOption} value={gradeOption}>{gradeLabel(gradeOption, language)}</option>
-            ))}
-          </select>
-          <FieldError id="grade-error" code={gradeError} />
-        </div>
-        <div className="field-group field-group-wide">
-          <label htmlFor="topic-input">{t.planner.topic}</label>
-          <input
-            id="topic-input"
-            name="topic"
-            type="text"
-            maxLength={80}
-            placeholder={t.planner.topicPlaceholder}
-            value={topic}
-            onChange={handleTopicChange}
-            aria-invalid={topicError ? 'true' : 'false'}
-            aria-describedby={topicError ? 'topic-error' : undefined}
-            aria-required="true"
-          />
-          <FieldError id="topic-error" code={topicError} />
-        </div>
-        <div className="form-actions">
-          <button className="button button-primary" type="submit" disabled={isLoading}>
-            {isLoading ? t.planner.generating : t.planner.generate}
-          </button>
-        </div>
-      </form>
+      {shouldShowStatus && <StatusMessage message={statusMessage} isError={isStatusError} />}
 
-      <StatusMessage message={statusMessage} />
-      <div aria-live="polite" aria-label={t.planner.plansLabel}>
-        {plans.length > 0 && <LessonPlanDocument modules={plans} subject={planSubject} request={lastRequest} />}
-      </div>
+      {currentView === 'generate' ? (
+        <section aria-labelledby="planner-title">
+          <div className="section-heading">
+            <div>
+              <p className="eyebrow">{t.planner.studioEyebrow}</p>
+              <h2 id="planner-title">{t.planner.studioTitle}</h2>
+            </div>
+            <p className="record-count">{recordCount}</p>
+          </div>
+
+          <form className="plan-form" id="plan-form" ref={formRef} onSubmit={handleGenerate} noValidate>
+            <SubjectPicker
+              subjects={subjects}
+              subjectChoice={subjectChoice}
+              customSubject={customSubject}
+              onChoiceChange={handleSubjectChoiceChange}
+              onCustomChange={handleCustomSubjectChange}
+              disabled={isSavingSubject}
+              errorCode={subjectError}
+            />
+            <div className="field-group">
+              <label htmlFor="grade-select">{t.planner.grade}</label>
+              <select
+                id="grade-select"
+                name="grade"
+                value={grade}
+                onChange={handleGradeChange}
+                aria-invalid={gradeError ? 'true' : 'false'}
+                aria-describedby={gradeError ? 'grade-error' : undefined}
+                aria-required="true"
+              >
+                <option value="">{t.planner.selectGrade}</option>
+                {gradeOptions.map((gradeOption) => (
+                  <option key={gradeOption} value={gradeOption}>{gradeLabel(gradeOption, language)}</option>
+                ))}
+              </select>
+              <FieldError id="grade-error" code={gradeError} />
+            </div>
+            <div className="field-group field-group-wide">
+              <label htmlFor="topic-input">{t.planner.topic}</label>
+              <input
+                id="topic-input"
+                name="topic"
+                type="text"
+                maxLength={80}
+                placeholder={t.planner.topicPlaceholder}
+                value={topic}
+                onChange={handleTopicChange}
+                aria-invalid={topicError ? 'true' : 'false'}
+                aria-describedby={topicError ? 'topic-error' : undefined}
+                aria-required="true"
+              />
+              <FieldError id="topic-error" code={topicError} />
+            </div>
+            <div className="form-actions">
+              <button className="button button-primary" type="submit" disabled={isLoading}>
+                {isLoading ? t.planner.generating : t.planner.generate}
+              </button>
+            </div>
+          </form>
+
+          <div aria-live="polite" aria-label={t.planner.plansLabel}>
+            {plans.length > 0 && <LessonPlanDocument modules={plans} subject={planSubject} request={lastRequest} />}
+          </div>
+        </section>
+      ) : (
+        <section aria-labelledby="saved-plans-title">
+          <div className="section-heading">
+            <h2 id="saved-plans-title" ref={savedPlansHeadingRef} tabIndex="-1">{t.planner.myPlansTitle}</h2>
+            {!selectedSavedPlan && (
+              <button className="button button-secondary" type="button" onClick={loadSavedPlans} disabled={isLoadingSavedPlans}>
+                {t.planner.refreshPlans}
+              </button>
+            )}
+          </div>
+
+          {isLoadingSavedPlans ? (
+            <p className="saved-plans-message" role="status" aria-live="polite">{t.planner.loadingPlans}</p>
+          ) : savedPlansError ? (
+            <div className="saved-plans-error" role="alert">
+              <p>{t.planner.loadPlansFailed.replace('{reason}', errorText(t, savedPlansError))}</p>
+              <button className="button button-secondary" type="button" onClick={loadSavedPlans}>{t.planner.retry}</button>
+            </div>
+          ) : isLoadingSavedPlan ? (
+            <p className="saved-plans-message" role="status" aria-live="polite">{t.planner.loadingPlan}</p>
+          ) : savedPlanError ? (
+            <div className="saved-plans-error" role="alert">
+              <p ref={savedPlanFeedbackRef} tabIndex="-1">{t.planner.loadPlanFailed.replace('{reason}', errorText(t, savedPlanError))}</p>
+              <button className="button button-secondary" type="button" onClick={() => openSavedPlan(savedPlanToOpenId)}>{t.planner.retry}</button>
+              <button className="button button-secondary" type="button" onClick={showSavedPlans}>{t.planner.backToPlans}</button>
+            </div>
+          ) : selectedSavedPlan ? (
+            <div className="saved-plan-detail">
+              <button className="button button-secondary" type="button" onClick={showSavedPlans}>{t.planner.backToPlans}</button>
+              <LessonPlanDocument
+                modules={savedPlanDetailModules}
+                subject={selectedSavedPlan.subject}
+                request={{ topic: selectedSavedPlan.topic, grade: String(selectedSavedPlan.gradeLevel) }}
+                headingRef={savedPlanDetailHeadingRef}
+              />
+              <p className="saved-plan-status">{t.planner.draft}</p>
+              <div className="plan-actions">
+                <button
+                  className="button button-danger"
+                  type="button"
+                  aria-label={`${t.planner.deletePlan}: ${selectedSavedPlan.topic}`}
+                  onClick={(event) => askToDeletePlan(selectedSavedPlan, event)}
+                  disabled={Boolean(deletingPlanId)}
+                >
+                  {t.planner.deletePlan}
+                </button>
+                {pendingDeletePlan?.id === selectedSavedPlan.id && (
+                  <DeletePlanConfirmation
+                    plan={pendingDeletePlan}
+                    isDeleting={deletingPlanId === pendingDeletePlan.id}
+                    confirmationRef={deleteConfirmationRef}
+                    onCancel={cancelDeletePlan}
+                    onConfirm={confirmDeletePlan}
+                  />
+                )}
+              </div>
+            </div>
+          ) : savedPlans.length === 0 ? (
+            <p className="empty-state" role="status">{t.planner.noSavedPlans}</p>
+          ) : (
+            <ul className="saved-plan-list" aria-label={t.planner.savedPlansLabel}>
+              {savedPlans.map((plan) => (
+                <li className="saved-plan-item" key={plan.id}>
+                  <article>
+                    <h3>{plan.topic}</h3>
+                    <p className="saved-plan-meta">
+                      {subjectLabel(plan.subject, language)} · {gradeLabel(String(plan.gradeLevel), language)} · {t.planner.draft} · {new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(plan.createdAt))}
+                    </p>
+                    <div className="plan-actions">
+                      <button
+                        className="button button-secondary"
+                        type="button"
+                        aria-label={`${t.planner.openPlan}: ${plan.topic}`}
+                        onClick={() => openSavedPlan(plan.id)}
+                      >
+                        {t.planner.openPlan}
+                      </button>
+                      <button
+                        className="button button-danger"
+                        type="button"
+                        aria-label={`${t.planner.deletePlan}: ${plan.topic}`}
+                        onClick={(event) => askToDeletePlan(plan, event)}
+                        disabled={Boolean(deletingPlanId)}
+                      >
+                        {t.planner.deletePlan}
+                      </button>
+                      {pendingDeletePlan?.id === plan.id && (
+                        <DeletePlanConfirmation
+                          plan={pendingDeletePlan}
+                          isDeleting={deletingPlanId === pendingDeletePlan.id}
+                          confirmationRef={deleteConfirmationRef}
+                          onCancel={cancelDeletePlan}
+                          onConfirm={confirmDeletePlan}
+                        />
+                      )}
+                    </div>
+                  </article>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
     </section>
+  );
+}
+
+function DeletePlanConfirmation({ plan, isDeleting, confirmationRef, onCancel, onConfirm }) {
+  const { t } = useLanguage();
+  return (
+    <div className="delete-confirmation" role="group" aria-labelledby="delete-plan-question">
+      <p id="delete-plan-question" ref={confirmationRef} tabIndex="-1">
+        {t.planner.confirmDeletePlan.replace('{topic}', () => plan.topic)}
+      </p>
+      <button className="button button-danger" type="button" onClick={onConfirm} disabled={isDeleting}>
+        {isDeleting ? t.planner.deletingPlan : t.planner.confirmDelete}
+      </button>
+      <button className="button button-secondary" type="button" onClick={onCancel} disabled={isDeleting}>
+        {t.planner.cancelDelete}
+      </button>
+    </div>
   );
 }
 

@@ -94,7 +94,7 @@ flowchart TB
 | --- | --- |
 | U5 → G1 → G2 | The authenticated browser calls the API generation route. A `401` triggers the existing one-time refresh/retry behavior. |
 | B1 → B7 | The API applies shared validation, builds six translated stages and returns them with the saved `DRAFT` plan. |
-| U7 → B9/B10 | The API list/detail/delete routes filter by the authenticated author. The UI for these routes is planned. Missing or other teachers' plans return `404`; deleting a non-draft or scheduled plan returns `409`. |
+| U7 → B9/B10 | The **My plans** view shows loading, empty, error and list states, and opens an owned plan. The API filters list/detail/delete routes by the authenticated author. Missing or other teachers' plans return `404`; deleting a non-draft or scheduled plan returns `409`. |
 
 ## Notes / Traceability
 
@@ -105,10 +105,10 @@ flowchart TB
 | B1/B2/B6 (shared request validation) | FR-02, FR-03, FR-10 | Implemented |
 | G1/G3 (token check, `401`, re-login) | FR-08, FR-09, NFR-S2 | Implemented (`frontend/apiClient.js` refreshes once on `401`, then shows the sign-in page) |
 | B3/B4/B5/B7 (template generation and atomic plan/module create) | FR-04, FR-10 | Implemented |
-| U7/B8/B9/B10 (author-scoped list and detail) | FR-13 | Implemented (API; UI planned) |
-| B11/B12/B13/B14/B15 (author-scoped eligible delete) | FR-19 | Implemented (API; UI planned) |
+| U7/B8/B9/B10 (author-scoped list and detail) | FR-13 | Implemented (API and UI) |
+| B11/B12/B13/B14/B15 (author-scoped eligible delete) | FR-19 | Implemented (API and UI confirmation) |
 | External AI, publishing and objective linking | NFR-P2, FR-11, FR-12, FR-14 | Planned (v0.3+) |
 
 - Plan endpoints `POST /api/lesson-plans/generate`, `GET /api/lesson-plans`, `GET /api/lesson-plans/{id}` and `DELETE /api/lesson-plans/{id}` match the SRS API table (specifications.md §7.1) and the [sequence diagrams](../structural/sequence.md).
-- Generation errors are announced in the existing UI live region (`role="status"`), so screen-reader users hear the outcome (NFR-AC1).
+- Progress and success use a polite `role="status"` region; generation and saved-plan errors use `role="alert"` so screen-reader users hear the outcome (NFR-AC1).
 - Related use cases: UC-01, UC-02, UC-03, UC-05, UC-07, UC-11 ([use-case.md](./use-case.md)).
