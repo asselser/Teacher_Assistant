@@ -58,7 +58,25 @@ Supported languages (`kk`, `ru`, `en`), translated names for the seed subjects k
 | `rateLimiter.js` | In-memory fixed window: 100 requests per minute per client address on `/api/auth/*` (`429`). |
 | `http.js`, `prisma.js` | JSON/cookie helpers and the shared Prisma client. |
 
-Routes: `POST /api/auth/register` (`201`), `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout` (`204`), `POST /api/auth/password/forgot` (`202`), `POST /api/auth/password/reset` (`204`), `GET /api/me`, `GET /api/subjects`, `PUT /api/me/subject`, `POST /api/lesson-plans/generate` (creates a saved `DRAFT` plan), `GET /api/lesson-plans`, `GET /api/lesson-plans/:id`, and `DELETE /api/lesson-plans/:id`. Plan reads and deletes are restricted to the authenticated author. The refresh token is only ever in an HttpOnly, `SameSite=Strict` cookie with `Path=/api/auth`; the access token is returned in the JSON body.
+#### API routes
+
+| Method and path | Success | Authentication and behavior |
+| --- | --- | --- |
+| `POST /api/auth/register` | `201` | Public; creates a teacher account and session. |
+| `POST /api/auth/login` | `200` | Public; signs in and starts a session. |
+| `POST /api/auth/refresh` | `200` | Uses the HttpOnly refresh-token cookie. |
+| `POST /api/auth/logout` | `204` | Revokes the refresh-token cookie session. |
+| `POST /api/auth/password/forgot` | `202` | Public; same response whether or not the email is registered. |
+| `POST /api/auth/password/reset` | `204` | Public; consumes a valid one-time reset token. |
+| `GET /api/me` | `200` | Bearer access token; returns the current teacher. |
+| `GET /api/subjects` | `200` | Bearer access token; lists curriculum subjects. |
+| `PUT /api/me/subject` | `200` | Bearer access token; saves the teacher's selected subject. |
+| `POST /api/lesson-plans/generate` | `200` | Bearer access token; generates and saves a `DRAFT` plan and its modules. |
+| `GET /api/lesson-plans` | `200` | Bearer access token; lists the teacher's plans newest first. |
+| `GET /api/lesson-plans/:id` | `200` | Bearer access token; reads only the teacher's own plan. |
+| `DELETE /api/lesson-plans/:id` | `204` | Bearer access token; deletes only the author's unscheduled draft. |
+
+Protected routes use `Authorization: Bearer <access-token>`. Plan IDs must be UUIDs; malformed IDs return `400`, missing or other-owner plans return `404`, and plans that cannot be deleted return `409`. API errors use `{ error, fieldErrors }`. The refresh token is only ever in an HttpOnly, `SameSite=Strict` cookie with `Path=/api/auth`; the access token is returned in the JSON body.
 
 ### `frontend/index.html`
 
@@ -170,7 +188,7 @@ After editing:
 ## 7. Known Limitations
 
 - Generated plans and their modules are saved by the API in `lesson_plans` and `lesson_plan_modules`. The current generator preview is React state and clears on page refresh; saved plans can be reopened from **My plans**.
-- Password reset emails are only really sent when `SMTP_*` is configured; otherwise the link is printed in the API console. There is no email verification or account deletion yet.
+- Password reset is implemented with one-time email links. Real email delivery requires `SMTP_*`; without it, the link is printed in the API console. Email verification and account deletion are not implemented.
 - After a password reset, access tokens already issued on other devices keep working until they expire (at most 15 minutes); their refresh tokens are revoked immediately.
 - A custom subject typed in the planner is saved only when a lesson plan is generated; leaving the page before that keeps the previous subject. Custom subjects become rows in the shared `subjects` table.
 - The auth rate limit is kept in memory, so it resets on restart and is not shared between API processes. Behind the Vite proxy every browser has the proxy's address, so the limit is effectively global in development.
@@ -179,8 +197,8 @@ After editing:
 - Lesson plans come from fixed templates, not from an AI model; only the topic, subject, and grade change between plans.
 - Errors for malformed API requests (`invalidJson`, `notFound`, and similar) fall back to a generic translated message.
 - The API uses `users`, `refresh_tokens`, `password_reset_tokens`, `subjects`, `teacher_subjects`, `lesson_plans` and `lesson_plan_modules`. Objectives linked through `lesson_plan_objectives` and the remaining scheduling, editing and publishing workflows are not implemented yet.
-- There are no automated browser tests in the current project. The Node.js tests cover frontend API-client behavior and translation-key parity; the Vite production build checks that the frontend bundles successfully.
+- `npm test` currently runs 21 Node.js tests: shared validation, the in-memory rate limiter, access-token logic, lesson-plan service writes/ownership, mocked frontend API-client behavior, and translation-key parity. It does not cover HTTP route integration, a live PostgreSQL database, or browser automation. `npm run build` verifies bundling, not runtime integration.
 
 ## 8. Extension Guidance
 
-Future features should introduce only the smallest abstraction needed. If persistence is added, define its data contract and failure behavior first, then test loading, saving, and corrupted data states. If the project gains dependencies or a build step, update `README.md`, this guide, and the agent instructions together.
+Future features should introduce only the smallest abstraction needed. For future persisted features, define the data contract and failure behavior first, then test loading, saving, and invalid-data cases. If the project gains dependencies or a build step, update `README.md`, this guide, and the agent instructions together.

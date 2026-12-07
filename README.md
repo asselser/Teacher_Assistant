@@ -2,25 +2,28 @@ Name_project: Teacher_Assistant(working title)
 Student: Shattyk Rahmetolla, Assel Sergazy
 # 👩‍🏫 Teacher Assistant
 
-**Teacher Assistant** is an all-in-one educational web platform designed to reduce teacher workload by providing automated short-term lesson planning (ҚМЖ), presentation tools, worksheet generators, and interactive learning games (Quizzes, Flashcards, Matching games).
+**Teacher Assistant** is a web application for teacher accounts and multilingual short-term lesson planning (ҚМЖ). The implemented product covers account access, template-based plan generation, and saved-plan management. Presentation, worksheet, quiz, and classroom-game features are roadmap items, not currently available.
 
-### 🎯 Key Features
-- **Lesson Plan Builder (ҚМЖ):** Automated short-term lesson plan generation with custom descriptors.
-- **Presentation Builder:** Interactive, ready-to-use classroom presentation slides.
-- **Assignment & Quiz Engine:** Differentiated worksheets and multi-choice quizzes.
-- **Edu-Games Suite:** Gamified review tools including Flashcards, Quiz Arena, and Pair Matching.
+### Implemented features
+- **Teacher accounts:** Registration, sign-in, sign-out, session refresh, and password reset by email link.
+- **Lesson-plan generator:** Builds six structured stages in Kazakh, Russian, or English from the selected subject, grade, and topic.
+- **Saved plans:** Saves generated plans to PostgreSQL; teachers can list, open, and delete eligible drafts in **My plans**.
+- **Responsive interface:** React + Vite frontend with subject preferences and translated validation/status messages.
+
+### Planned features
+- Presentation and worksheet builders, quizzes, flashcards, matching games, student accounts, and lesson scheduling are not implemented yet.
 
 ### 📍 Жобаның қазіргі күйі (v0.3.0)
 
 | Кезең | Күйі |
 | --- | --- |
-| Deliverable 1: React + Vite frontend (ҚМЖ генераторының прототипі) | ✅ Дайын |
+| Deliverable 1: React + Vite frontend (аккаунттар, ҚМЖ генераторы және сақталған жоспарлар) | ✅ Дайын |
 | Deliverable 2: ERD, реляциялық схема және архитектуралық негіздеме (v0.2.0) | ✅ Дайын |
 | **Deliverable 3: SRS and UML (v0.3.0)**: талаптар, персоналар, use case, activity, state machine, CRC, class, sequence диаграммалары | ✅ **Дайын, осы нұсқа** |
 | Backend API (Node.js, PostgreSQL + Prisma) және JWT аутентификациясы (FR-07…FR-09) | ✅ Дайын |
 | Құпиясөзді email сілтемесі арқылы қалпына келтіру (FR-23, FR-24) | ✅ Дайын |
 | ҚМЖ-ны жасау кезінде сақтау, тізімдеу, көру және өшіру (FR-10, FR-13, FR-19) | ✅ API және интерфейс дайын |
-| Презентация, жұмыс парағы, оқушы аккаунттары | 🗓 Жоспарда |
+| Презентация, жұмыс парағы, викторина/ойындар және оқушы аккаунттары | 🗓 Жоспарда |
 
 **v0.3.0 нұсқасында не жасалды:**
 - [docs/specifications.md](./docs/specifications.md): мәселе мен шешім кеңістігі, 3 персона, MoSCoW басымдығы мен статусы бар FR-01…FR-24, сандық NFR-лар, трассалау матрицасы.
@@ -37,7 +40,7 @@ Student: Shattyk Rahmetolla, Assel Sergazy
 - CHECK шектеулері бар SQL миграциясы және сынақ деректері (`prisma/migrations/`, `prisma/seed.sql`).
 - Алғашқы 3 кестелік ERD нормализацияланып, жаңа схемаға ауыстырылды. Ескі нұсқа [docs/legacy/](./docs/legacy/) папкасында сақталған.
 
-**Шектеу:** генерацияланған жоспардың көрінісі браузер жаңартылғанда тазарады, бірақ сақталған нұсқасын «Менің жоспарларым» бөлімінен қайта ашуға болады.
+**Қолданба шегі:** генерацияланған жоспардың ағымдағы көрінісі браузер жаңартылғанда тазарады, бірақ сақталған нұсқасын «Менің жоспарларым» бөлімінен қайта ашуға болады. Жоғарыда аталған презентация, жұмыс парағы және оқу ойындары әзірге жоспар ретінде тұр.
 
 ### Frontend development
 
@@ -60,7 +63,7 @@ Run the built-in Node.js test runner from the project root:
 npm test
 ```
 
-Verified with this change: **21 tests passed, 0 failed**. The suite covers shared input validation, lesson-plan ID validation and ownership-scoped plan operations, the in-memory API rate limiter, access-token issue/verification, mocked frontend API requests, and matching Kazakh/Russian/English translation keys. These tests do not require a database.
+Latest test run: **21 tests passed, 0 failed**. The suite covers shared input validation, lesson-plan ID validation and ownership-scoped plan operations, the in-memory API rate limiter, access-token issue/verification, mocked frontend API requests, and matching Kazakh/Russian/English translation keys. These unit tests do not require a database.
 
 ### Database setup
 
@@ -84,6 +87,15 @@ The relational design (Deliverable 2, release `v0.2.0`) targets **PostgreSQL 16*
 
 The API stores accounts, refresh tokens, each teacher's subjects, and generated lesson plans with their ordered modules in this database. The planner's **My plans** view lists, opens, and deletes eligible saved drafts. The seed users cannot sign in because their password hashes are placeholders; create a new account instead.
 
+### Known limitations
+
+- The authentication rate limiter is in memory: it resets when the API restarts and is not shared across API processes. Behind the Vite proxy, development requests share the proxy's client address.
+- Lesson plans use fixed templates, not an AI model; generated content is not verified against curriculum standards.
+- Password reset is implemented, but email verification is not. Real reset emails require `SMTP_*`; without SMTP configuration, the reset link is printed in the API terminal.
+- There is no production deployment configured. The API is for local development; production HTTPS, hosting, trusted proxy configuration, and `COOKIE_SECURE=true` still need setup.
+- `npm test` runs 21 Node.js unit tests for shared validation, rate limiting, access-token logic, lesson-plan service ownership, mocked API-client behavior, and translation-key parity. It does not include automated browser tests, route-level integration tests, or live PostgreSQL integration tests. `npm run build` checks the Vite production bundle.
+- The generated preview is held in browser memory and clears on refresh; reopen its persisted copy from **My plans**. Editing, publishing, curriculum-objective linking, scheduling, presentations, worksheets, quizzes, games, and student accounts are not implemented.
+
 ### Repository map
 
 | Path | Purpose |
@@ -96,7 +108,7 @@ The API stores accounts, refresh tokens, each teacher's subjects, and generated 
 | `docs/database-schema.md` | Entity tables, relationships, 3NF and indexing justification |
 | `docs/legacy/erd-v0.1.jpg` | First ERD draft, kept for the normalization write-up |
 | `prisma/schema.prisma` | Executable Prisma schema |
-| `prisma/migrations/` | SQL migrations including CHECK constraints (v0.2 init, v0.3 auth sessions, password reset) |
+| `prisma/migrations/` | SQL migrations including CHECK constraints, authentication, password reset, and lesson-module objective text |
 | `prisma/seed.sql` | Fictional sample data |
 | `docs/specifications.md` | Software requirements specification: problem/solution space, personas, FRs, NFRs, traceability |
 | `docs/diagrams/behavioral/` | Use case (`use-case.md`), activity (`activity.md`) and state machine (`state-machine.md`) diagrams |
