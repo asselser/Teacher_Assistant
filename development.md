@@ -12,7 +12,7 @@ The frontend uses React and Vite. The API is a Node.js server (Node.js 22.9 or n
 ```sh
 npm install
 npm run db:generate   # Prisma client (also needed after every schema change)
-npm run db:migrate    # applies prisma/migrations, including the v0.3 auth migration
+npm run db:migrate    # applies prisma/migrations, including auth, password reset and lesson-module objectives
 npm run db:seed       # optional fictional sample data
 npm run dev:api       # terminal 1: API on http://127.0.0.1:3001 (reads .env)
 npm run dev           # terminal 2: frontend on http://localhost:5173
@@ -38,7 +38,7 @@ Sets `frontend/` as the Vite root and proxies `/api/*` to the local API server. 
 
 ### `shared/validation.js`
 
-Grade list, custom-subject rules, subject input (`{ id }` or `{ name }`), and registration/sign-in/password-reset/lesson-request validation used by both the frontend and the server. Validators return error codes, not text. Passwords are limited to 72 bytes because bcrypt ignores the rest.
+Grade list, custom-subject rules, subject input (`{ id }` or `{ name }`), lesson-plan UUIDs, and registration/sign-in/password-reset/lesson-request validation used by both the frontend and the server. Validators return error codes, not text. Passwords are limited to 72 bytes because bcrypt ignores the rest.
 
 ### `shared/lessonTemplates.js`
 
@@ -51,13 +51,14 @@ Supported languages (`kk`, `ru`, `en`), translated names for the seed subjects k
 | `index.js` | API gateway: routes, `requireUser` (AuthMiddleware: Bearer JWT → active user), the auth rate limit, and error responses `{ error, fieldErrors }` with codes. |
 | `authService.js` | AuthService: register (bcrypt cost 12), login with lockout (5 failures in 15 min → `423` for 15 min), `403` for inactive users, refresh, logout. |
 | `tokenService.js` | TokenService: HS256 access JWT (15 min) signed with `JWT_SECRET`; refresh tokens (7 days) stored as SHA-256 hashes in `refresh_tokens`, rotated on every use; reusing a rotated token revokes all of the user's tokens. |
+| `lessonPlanService.js` | Creates saved plans and ordered modules, lists and reads plans for their author, and deletes eligible drafts. |
 | `passwordResetService.js` | PasswordResetService: one-time reset links (random token, SHA-256 hash in `password_reset_tokens`, 30 min, one email per minute per account, `202` for any email); setting a new password marks the link used, clears the lockout and revokes all refresh tokens. |
 | `mailer.js` | Mailer: reset email in Kazakh, Russian or English through SMTP (`nodemailer`) when `SMTP_HOST` is set, otherwise printed to the API console. The link is `APP_URL/#reset=<token>`. |
 | `subjectService.js` | Curriculum subject list, custom subjects (`CUSTOM_` codes), and the teacher's current subject (latest `teacher_subjects.assigned_at`). |
 | `rateLimiter.js` | In-memory fixed window: 100 requests per minute per client address on `/api/auth/*` (`429`). |
 | `http.js`, `prisma.js` | JSON/cookie helpers and the shared Prisma client. |
 
-Routes: `POST /api/auth/register` (`201`), `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout` (`204`), `POST /api/auth/password/forgot` (`202`), `POST /api/auth/password/reset` (`204`), `GET /api/me`, `GET /api/subjects`, `PUT /api/me/subject`, `POST /api/lesson-plans/generate`. The refresh token is only ever in an HttpOnly, `SameSite=Strict` cookie with `Path=/api/auth`; the access token is returned in the JSON body.
+Routes: `POST /api/auth/register` (`201`), `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout` (`204`), `POST /api/auth/password/forgot` (`202`), `POST /api/auth/password/reset` (`204`), `GET /api/me`, `GET /api/subjects`, `PUT /api/me/subject`, `POST /api/lesson-plans/generate` (creates a saved `DRAFT` plan), `GET /api/lesson-plans`, `GET /api/lesson-plans/:id`, and `DELETE /api/lesson-plans/:id`. Plan reads and deletes are restricted to the authenticated author. The refresh token is only ever in an HttpOnly, `SameSite=Strict` cookie with `Path=/api/auth`; the access token is returned in the JSON body.
 
 ### `frontend/index.html`
 
@@ -111,7 +112,7 @@ Run the automated unit tests:
 npm test
 ```
 
-The Node.js test runner covers shared validation, rate limiting, access-token logic, frontend API error handling, and translation-key parity. It does not need a database.
+The Node.js test runner covers shared validation, lesson-plan ID validation and ownership-scoped service operations, rate limiting, access-token logic, frontend API error handling, and translation-key parity. It does not need a database.
 
 Start both servers for interactive browser checks:
 
@@ -166,7 +167,7 @@ After editing:
 
 ## 7. Known Limitations
 
-- Generated plans are held in memory and are cleared on page refresh. Only accounts and their subject are saved.
+- Generated plans and their modules are saved by the API in `lesson_plans` and `lesson_plan_modules`. The current frontend does not yet show a saved-plan list or detail view; its displayed plan is still React state and clears on page refresh.
 - Password reset emails are only really sent when `SMTP_*` is configured; otherwise the link is printed in the API console. There is no email verification or account deletion yet.
 - After a password reset, access tokens already issued on other devices keep working until they expire (at most 15 minutes); their refresh tokens are revoked immediately.
 - A custom subject typed in the planner is saved only when a lesson plan is generated; leaving the page before that keeps the previous subject. Custom subjects become rows in the shared `subjects` table.
@@ -175,7 +176,7 @@ After editing:
 - The ERD images do not show the v0.3 auth columns, `refresh_tokens` and `password_reset_tokens` yet (see `docs/database-schema.md`); the class diagram does.
 - Lesson plans come from fixed templates, not from an AI model; only the topic, subject, and grade change between plans.
 - Errors for malformed API requests (`invalidJson`, `notFound`, and similar) fall back to a generic translated message.
-- The API uses `users`, `refresh_tokens`, `password_reset_tokens`, `subjects` and `teacher_subjects`. Saving lesson plans (`lesson_plans` and below) is not built yet.
+- The API uses `users`, `refresh_tokens`, `password_reset_tokens`, `subjects`, `teacher_subjects`, `lesson_plans` and `lesson_plan_modules`. Objectives linked through `lesson_plan_objectives` and the remaining scheduling, editing and publishing workflows are not implemented yet.
 - There are no automated browser tests in the current project. The Node.js tests cover frontend API-client behavior and translation-key parity; the Vite production build checks that the frontend bundles successfully.
 
 ## 8. Extension Guidance

@@ -2,12 +2,12 @@
 
 The class model has two views:
 
-1. **Domain model:** one class per Prisma model (14) and three enumerations. Attribute names are the Prisma field names, with the database column in `snake_case` (see [database-schema.md](../../database-schema.md)). Types map as follows: `String @db.Uuid` → `UUID`, `Int` / `SmallInt` → `int`, `DateTime` (`@db.Timestamptz` / `@db.Date`) → `DateTime`, `Boolean` → `Boolean`, `String` / `Text` / `VarChar` → `String`. A trailing `?` marks an optional (nullable) attribute.
+1. **Domain model:** one class per Prisma model (16) and three enumerations. Attribute names are the Prisma field names, with the database column in `snake_case` (see [database-schema.md](../../database-schema.md)). Types map as follows: `String @db.Uuid` → `UUID`, `Int` / `SmallInt` → `int`, `DateTime` (`@db.Timestamptz` / `@db.Date`) → `DateTime`, `Boolean` → `Boolean`, `String` / `Text` / `VarChar` → `String`. A trailing `?` marks an optional (nullable) attribute.
 2. **Services and dependencies:** the service, repository and client classes from the [CRC cards](./crc-cards.md) and how they depend on the domain.
 
 Visibility: `-` private, `+` public, `#` protected. Attributes are private and exposed through methods. Value objects (`AuthContext`, `TokenPair`) have public read-only fields.
 
-**Status.** All domain **attributes** are Implemented as the Prisma schema. All **methods** and every class in view 2 are **Planned (v0.3+)**.
+**Status.** All domain **attributes** are Implemented as the Prisma schema. View 2 is a conceptual service model; plan generation and author-scoped create/list/read/delete operations are implemented in `server/index.js` and `server/lessonPlanService.js`. Plan editing, lifecycle transitions, objective linking and the separate repository abstraction remain Planned (v0.3+).
 
 ## View 1: Domain model
 
@@ -124,6 +124,7 @@ classDiagram
         -UUID lessonPlanId
         -int position
         -String title
+        -String objectives
         -String activity
         -int durationMinutes
     }
@@ -272,15 +273,13 @@ classDiagram
     }
     class LessonPlanService {
         <<service>>
-        -LessonPlanRepository repository
-        -LessonPlanGenerator generator
-        +generate(subjectId: int, topic: String) List~LessonPlanModule~
-        +create(context: AuthContext, input: CreateLessonPlanInput) LessonPlan
+        +createGenerated(authorId: UUID, input: CreateLessonPlanInput) LessonPlan
+        +listMine(authorId: UUID) List~LessonPlan~
+        +findMine(authorId: UUID, planId: UUID) LessonPlan
+        +deleteMine(authorId: UUID, planId: UUID) void
         +update(context: AuthContext, planId: UUID, input: UpdateLessonPlanInput) LessonPlan
         +changeStatus(context: AuthContext, planId: UUID, event: String) LessonPlan
         +linkObjectives(context: AuthContext, planId: UUID, objectiveIds: List~UUID~) void
-        +listMine(context: AuthContext, page: int, status: LessonPlanStatus) List~LessonPlan~
-        +delete(context: AuthContext, planId: UUID) void
     }
     class LessonPlanGenerator {
         <<service>>

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   validateCustomSubjectName,
+  validateLessonPlanId,
   validateLessonRequest,
   validateRegistration,
   validateSignIn
@@ -105,4 +106,10 @@ test('custom subject names allow multilingual text and reject invalid names', ()
   assert.equal(validateCustomSubjectName('Music & arts'), '');
   assert.equal(validateCustomSubjectName('A'), 'subjectLength');
   assert.equal(validateCustomSubjectName('Music!'), 'subjectCharacters');
+});
+
+test('lesson-plan route validation accepts UUIDs and rejects malformed IDs', () => {
+  assert.equal(validateLessonPlanId('8e4a9d11-2b64-4fe9-98ea-772f1f62ce45'), '');
+  assert.equal(validateLessonPlanId('not-a-uuid'), 'planIdInvalid');
+  assert.equal(validateLessonPlanId(42), 'planIdInvalid');
 });

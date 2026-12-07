@@ -16,8 +16,10 @@ import { assertTokenConfiguration, accessTokenLifetimeSeconds, refreshTokenLifet
 import * as authService from './authService.js';
 import * as passwordResetService from './passwordResetService.js';
 import { assignSubject, currentSubject, listCurriculumSubjects, resolveSubject, toPublicSubject } from './subjectService.js';
+import { createLessonPlan, deleteLessonPlan, findLessonPlan, listLessonPlans } from './lessonPlanService.js';
 import {
   validateLessonRequest,
+  validateLessonPlanId,
   validatePasswordReset,
   validatePasswordResetRequest,
   validateRegistration,
@@ -135,25 +137,66 @@ const routes = {
     sendJson(response, 200, { user: await toPublicUser(user) });
   },
 
-  // Builds the plan in the requested language and remembers the subject for the teacher.
+  'GET /api/lesson-plans': async (request, response) => {
+    const user = await requireUser(request);
+    sendJson(response, 200, { lessonPlans: await listLessonPlans(user.id) });
+  },
+
+  // Builds and saves the plan in one request, then remembers the subject for the teacher.
   'POST /api/lesson-plans/generate': async (request, response) => {
     const user = await requireUser(request);
     const { values, fieldErrors } = validateLessonRequest(await readJsonBody(request));
     throwOnFieldErrors(fieldErrors);
     const subject = await resolveSubject(values.subject);
-    await assignSubject(user.id, subject.id);
+    const modules = buildLessonModules({ ...values, subject });
+    const lessonPlan = await prisma.$transaction(async (transaction) => {
+      const savedPlan = await createLessonPlan({
+        authorId: user.id,
+        subject,
+        topic: values.topic,
+        grade: values.grade,
+        modules
+      }, transaction);
+      await assignSubject(user.id, subject.id, transaction);
+      return savedPlan;
+    });
     sendJson(response, 200, {
-      modules: buildLessonModules({ ...values, subject }),
+      lessonPlan,
+      modules,
       subject: toPublicSubject(subject),
       user: await toPublicUser(user)
     });
   }
 };
 
+function lessonPlanRoute(method, pathname) {
+  const match = pathname.match(/^\/api\/lesson-plans\/([^/]+)$/);
+  if (!match) return null;
+
+  if (method === 'GET') {
+    return async (request, response) => {
+      const idError = validateLessonPlanId(match[1]);
+      if (idError) throw new RequestError(400, 'checkFields', { fieldErrors: { id: idError } });
+      const user = await requireUser(request);
+      sendJson(response, 200, { lessonPlan: await findLessonPlan(user.id, match[1]) });
+    };
+  }
+  if (method === 'DELETE') {
+    return async (request, response) => {
+      const idError = validateLessonPlanId(match[1]);
+      if (idError) throw new RequestError(400, 'checkFields', { fieldErrors: { id: idError } });
+      const user = await requireUser(request);
+      await deleteLessonPlan(user.id, match[1]);
+      sendEmpty(response, 204);
+    };
+  }
+  return null;
+}
+
 export function createApiServer() {
   return createServer(async (request, response) => {
     const pathname = new URL(request.url, 'http://localhost').pathname;
-    const route = routes[`${request.method} ${pathname}`];
+    const route = routes[`${request.method} ${pathname}`] ?? lessonPlanRoute(request.method, pathname);
     try {
       if (pathname.startsWith('/api/auth/')) {
         const { allowed, retryAfterSeconds } = authRateLimit(clientAddress(request));

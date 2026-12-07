@@ -1,16 +1,17 @@
 # Sequence Diagrams
 
-Sequence diagrams show the order of messages between objects for one scenario. This document has three:
+Sequence diagrams show the order of messages between objects for one scenario. This document has four:
 
-1. **SEQ-1: Teacher saves a generated lesson plan** (`POST /api/lesson-plans`), with every failure branch.
+1. **SEQ-1: Teacher generates and saves a lesson plan** (`POST /api/lesson-plans/generate`), with validation and persistence.
 2. **SEQ-2: Teacher logs in** (`POST /api/auth/login`), with lockout.
 3. **SEQ-3: Teacher resets a forgotten password** (`POST /api/auth/password/forgot`, then `POST /api/auth/password/reset`).
+4. **SEQ-4: Teacher lists, reads and deletes owned plans** (`GET /api/lesson-plans`, `GET /api/lesson-plans/{id}`, `DELETE /api/lesson-plans/{id}`).
 
-**Status:** SEQ-2 (login) and SEQ-3 (password reset) are **Implemented** by `POST /api/auth/login`; the refresh token is returned in an HttpOnly cookie rather than the JSON body. SEQ-1 (save) is **Planned (v0.3+)**; of it, the client-side topic check (FR-02, FR-03), the live status region (FR-05, FR-06) and the `401` → refresh → retry branch are Implemented. Endpoints and status codes match the SRS API table ([specifications.md §7.1](../../specifications.md#71-planned-rest-api-surface-v03)) and the [activity diagram](../behavioral/activity.md).
+**Status:** All four sequences describe implemented API routes. The frontend refreshes once on `401`; it currently has no saved-plan list/detail/delete screens. Endpoints and status codes match the SRS API table ([specifications.md §7.1](../../specifications.md#71-rest-api-surface-implemented-and-planned)) and the [activity diagram](../behavioral/activity.md).
 
-## SEQ-1: Teacher saves a generated lesson plan
+## SEQ-1: Teacher generates and saves a lesson plan
 
-Precondition: the teacher has generated modules on screen (UC-01) and holds an access token (UC-05).
+Precondition: the teacher holds an access token and has selected a subject, grade and topic.
 
 ```mermaid
 sequenceDiagram
@@ -20,13 +21,14 @@ sequenceDiagram
     participant GW as API Gateway
     participant Auth as AuthMiddleware
     participant Svc as LessonPlanService
+    participant SubjectSvc as SubjectService
     participant DB as PostgreSQL
 
-    Teacher->>UI: Press "Save plan"
+    Teacher->>UI: Press "Generate lesson plan"
     activate UI
-    UI->>UI: Validate topic client-side (trim, 1 to 80 chars)
-    UI-->>Teacher: Live region "Saving lesson plan..."
-    UI->>GW: POST /api/lesson-plans<br/>Authorization: Bearer access JWT<br/>{subjectId, topic, gradeLevel, durationMinutes, modules[], objectiveIds[]}
+    UI->>UI: Validate subject, grade, topic and language
+    UI-->>Teacher: Live region "Building your lesson plan..."
+    UI->>GW: POST /api/lesson-plans/generate<br/>Authorization: Bearer access JWT<br/>{subject, grade, topic, language}
     activate GW
     GW->>Auth: handle(request)
     activate Auth
@@ -38,49 +40,38 @@ sequenceDiagram
         opt refresh token still valid (under 7 days)
             UI->>GW: POST /api/auth/refresh
             GW-->>UI: 200 OK {accessToken, refreshToken}
-            UI->>GW: retry POST /api/lesson-plans (once)
+            UI->>GW: retry POST /api/lesson-plans/generate (once)
         end
         UI-->>Teacher: Live region "Your session has expired. Please log in." (if refresh failed)
     else token valid
         Auth-->>GW: AuthContext {userId, role}
         deactivate Auth
-        GW->>Svc: create(context, input)
+        GW->>Svc: validateLessonRequest(input)
         activate Svc
-        Svc->>Svc: validate input (topic not blank, length up to 80, modules at least 1)
 
-        alt blank topic or topic longer than 80 chars or no modules
-            Svc-->>GW: ValidationError
-            GW-->>UI: 400 Bad Request {field: "topic", message}
-            UI-->>Teacher: Live region "Topic must be 1 to 80 characters." and focus topic field
-        else input valid
-            Svc->>DB: BEGIN
-            activate DB
-            Svc->>DB: INSERT INTO lesson_plans (status = DRAFT)
-            Svc->>DB: INSERT INTO lesson_plan_modules (positions 1..N)
-            Svc->>DB: INSERT INTO lesson_plan_objectives
-
-            alt CHECK violation (SQLSTATE 23514) or UNIQUE violation (23505)
-                DB-->>Svc: error, e.g. lesson_plans_duration_chk
-                Svc->>DB: ROLLBACK
-                Svc-->>GW: ConstraintError
-                GW-->>UI: 422 Unprocessable Entity (CHECK) or 409 Conflict (duplicate position)
-                UI-->>Teacher: Live region "Duration must be 10 to 180 minutes." and keep modules for correction
-            else database unavailable or timeout
-                DB--xSvc: connection error
-                Svc-->>GW: ServiceUnavailableError
-                GW-->>UI: 503 Service Unavailable, Retry-After: 2
-                opt teacher presses "Try again"
-                    UI->>GW: POST /api/lesson-plans (same body)
-                end
-                UI-->>Teacher: Live region "Could not save right now. Your plan is kept on this page."
-            else all inserts succeed
+        alt invalid subject, grade, topic or language
+            Svc-->>GW: fieldErrors
+            GW-->>UI: 400 {error, fieldErrors}
+            UI-->>Teacher: Show translated validation error
+        else request valid
+            Svc->>SubjectSvc: resolve subject
+            SubjectSvc->>DB: Find or create subject
+            Svc->>Svc: buildLessonModules (six fixed stages)
+            Svc->>DB: BEGIN transaction
+            Svc->>DB: INSERT lesson_plans (DRAFT)<br/>nested INSERT lesson_plan_modules (ordered)
+            Svc->>DB: UPSERT teacher_subjects
+            alt write fails
+                DB-->>Svc: database error
+                Svc->>DB: ROLLBACK plan, modules and teacher-subject link
+                Svc-->>GW: error
+                GW-->>UI: 500 serverError
+            else commit succeeds
+                DB-->>Svc: saved plan with modules
                 Svc->>DB: COMMIT
-                DB-->>Svc: ok, plan id
-                deactivate DB
-                Svc-->>GW: LessonPlan {id, status: DRAFT}
+                Svc-->>GW: lessonPlan + modules
                 deactivate Svc
-                GW-->>UI: 201 Created<br/>Location: /api/lesson-plans/{id}
-                UI-->>Teacher: Live region "Lesson plan saved as draft."
+                GW-->>UI: 200 OK
+                UI-->>Teacher: Render generated lesson plan
             end
         end
     end
@@ -90,13 +81,12 @@ sequenceDiagram
 
 ### Branch summary
 
-| Branch | HTTP status | Cause | Live-region message | Rows persisted |
-| --- | --- | --- | --- | --- |
-| Token invalid | `401` | Missing or expired access token, and the refresh failed | "Your session has expired. Please log in." | 0 |
-| Validation | `400` | Blank topic, topic > 80 characters, 0 modules (FR-02, FR-03, FR-10) | "Topic must be 1 to 80 characters." | 0 |
-| Constraint | `422` / `409` | CHECK (`lesson_plans_duration_chk`, `lesson_plans_topic_not_blank_chk` …) or UNIQUE (`lesson_plan_modules_lesson_plan_id_position_key`) | Specific field message | 0 (ROLLBACK) |
-| Infrastructure | `503` | Database down or timeout | "Could not save right now. Your plan is kept on this page." | 0 |
-| Success | `201` | none | "Lesson plan saved as draft." | 1 plan + N modules + M objective links |
+| Branch | HTTP status | Cause | Result |
+| --- | --- | --- | --- |
+| Token invalid | `401` | Missing or expired access token, and the refresh failed | Session expires; no plan is created |
+| Validation | `400` | Invalid subject, grade, topic or language (FR-02, FR-03, FR-10) | `{ error, fieldErrors }`; no plan is created |
+| Database error | `500` | Persistence transaction fails | The plan, modules and teacher-subject assignment roll back |
+| Success | `200` | Valid request | One `DRAFT` plan and its ordered modules are returned |
 
 ## SEQ-2: Teacher logs in
 
@@ -198,19 +188,79 @@ sequenceDiagram
     deactivate UI
 ```
 
+## SEQ-4: Teacher lists, reads and deletes owned plans
+
+Precondition: the teacher is authenticated. Every query uses the caller's `authorId`; a different teacher's plan is indistinguishable from a missing plan.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Teacher
+    participant Client as API Client
+    participant GW as API Gateway
+    participant Auth as AuthMiddleware
+    participant Svc as LessonPlanService
+    participant DB as PostgreSQL
+
+    Teacher->>Client: List plans, open a plan, or delete a draft
+    Client->>GW: GET /api/lesson-plans<br/>or GET /api/lesson-plans/{id}<br/>or DELETE /api/lesson-plans/{id}<br/>Authorization: Bearer access JWT
+    GW->>Auth: verify access token
+    alt token invalid or expired
+        Auth-->>GW: reject
+        GW-->>Client: 401 Unauthorized
+    else token valid
+        Auth-->>GW: caller userId
+        GW->>Svc: listMine(caller) / findMine(caller, id) / deleteMine(caller, id)
+        alt GET /api/lesson-plans
+            Svc->>DB: SELECT lesson_plans WHERE author_id = caller ORDER BY created_at DESC
+            DB-->>Svc: caller's plans with ordered modules
+            Svc-->>GW: lessonPlans[]
+            GW-->>Client: 200 OK
+        else GET /api/lesson-plans/{id}
+            Svc->>DB: SELECT WHERE id = requested id AND author_id = caller
+            alt no row (missing or another author)
+                DB-->>Svc: no row
+                Svc-->>GW: notFound
+                GW-->>Client: 404 Not Found
+            else owned row exists
+                DB-->>Svc: plan with subject and ordered modules
+                Svc-->>GW: lessonPlan
+                GW-->>Client: 200 OK
+            end
+        else DELETE /api/lesson-plans/{id}
+            Svc->>DB: SELECT status, class_lessons WHERE id = requested id AND author_id = caller
+            alt no row (missing or another author)
+                DB-->>Svc: no row
+                Svc-->>GW: notFound
+                GW-->>Client: 404 Not Found
+            else not a DRAFT or already scheduled
+                Svc-->>GW: lessonPlanNotDeletable
+                GW-->>Client: 409 Conflict
+            else eligible draft
+                Svc->>DB: DELETE WHERE id = requested id AND author_id = caller
+                DB-->>Svc: deleted
+                Svc-->>GW: done
+                GW-->>Client: 204 No Content
+            end
+        end
+    end
+```
+
 ## Notes / Traceability
 
 | Message / branch | FR / NFR | Status |
 | --- | --- | --- |
 | Client-side topic check (SEQ-1 step 2) | FR-02, FR-03 | Implemented (in the generator form today) |
-| Live-region updates in every branch | FR-05, FR-06, NFR-AC1 | Implemented (live region), Planned (new messages) |
-| `POST /api/lesson-plans` → `201` | FR-10, UC-07 | Planned (v0.3+) |
+| `POST /api/lesson-plans/generate` → `200` with saved plan and modules | FR-04, FR-10, UC-07 | Implemented |
+| `GET /api/lesson-plans` → `200` (own plans, newest first) | FR-13, UC-10 | Implemented (API; UI planned) |
+| `GET /api/lesson-plans/{id}` → `200` / `404` | FR-13, UC-10 | Implemented (author-scoped) |
+| `DELETE /api/lesson-plans/{id}` → `204` / `404` / `409` | FR-19, UC-17 | Implemented (author-scoped) |
+| Live-region updates in every branch | FR-05, FR-06, NFR-AC1 | Implemented (existing generation UI) |
 | `401` + `opt` refresh | FR-09, NFR-S2, UC-05/UC-06 | Implemented (`frontend/apiClient.js`) |
-| `400` validation | FR-02, FR-03, FR-10 | Planned (v0.3+) |
-| `422` / `409` + ROLLBACK | FR-10, NFR-D1, NFR-D2, DM-04 | Planned (v0.3+). The CHECK and UNIQUE constraints themselves are Implemented. |
-| `503` + `opt` retry | NFR-A1, NFR-P1 | Planned (v0.3+) |
+| `400` shared request / UUID validation | FR-02, FR-03, FR-10, FR-13 | Implemented |
+| `409` for non-draft or scheduled deletion | FR-19 | Implemented |
 | SEQ-2 `POST /api/auth/login`, `423` lockout | FR-08, NFR-S1, NFR-S5, UC-05 | Implemented (v0.3 migration `20261126000000_auth_sessions`) |
 | SEQ-3 `POST /api/auth/password/forgot` → `202`, `POST /api/auth/password/reset` → `204` / `400` | FR-23, FR-24, NFR-S1, UC-19, UC-20 | Implemented (migration `20261130000000_password_reset`) |
 
-- Participants match the [class diagram](./class-diagram.md): `AuthMiddleware`, `AuthService` and `LessonPlanService` are the same classes. The API Gateway is the HTTP layer that hosts `AuthMiddleware`. `LessonPlanRepository` is folded into the `LessonPlanService` → PostgreSQL messages to keep SEQ-1 readable.
+- Participants match the [class diagram](./class-diagram.md): `AuthMiddleware`, `AuthService` and `LessonPlanService` are the same classes. The API Gateway is the HTTP layer that hosts `AuthMiddleware`. `LessonPlanRepository` is folded into the `LessonPlanService` → PostgreSQL messages to keep the diagrams readable.
 - PostgreSQL error codes: `23514` check_violation, `23505` unique_violation, `23503` foreign_key_violation (the last one is used by delete, FR-19).

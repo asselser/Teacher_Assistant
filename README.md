@@ -19,13 +19,14 @@ Student: Shattyk Rahmetolla, Assel Sergazy
 | **Deliverable 3: SRS and UML (v0.3.0)**: талаптар, персоналар, use case, activity, state machine, CRC, class, sequence диаграммалары | ✅ **Дайын, осы нұсқа** |
 | Backend API (Node.js, PostgreSQL + Prisma) және JWT аутентификациясы (FR-07…FR-09) | ✅ Дайын |
 | Құпиясөзді email сілтемесі арқылы қалпына келтіру (FR-23, FR-24) | ✅ Дайын |
-| ҚМЖ-ны дерекқорға сақтау және басқару (FR-10 және одан кейінгілері) | ⏳ Келесі кезең (талаптарда "Planned (v0.3+)" деп белгіленген) |
+| ҚМЖ-ны жасау кезінде сақтау, тізімдеу, көру және өшіру (FR-10, FR-13, FR-19 API) | ✅ API дайын; интерфейсті басқару кейінгі кезеңде |
 | Презентация, жұмыс парағы, оқушы аккаунттары | 🗓 Жоспарда |
 
 **v0.3.0 нұсқасында не жасалды:**
 - [docs/specifications.md](./docs/specifications.md): мәселе мен шешім кеңістігі, 3 персона, MoSCoW басымдығы мен статусы бар FR-01…FR-24, сандық NFR-лар, трассалау матрицасы.
 - [docs/diagrams/](./docs/diagrams/): Mermaid форматындағы UML диаграммалары (GitHub-та тікелей көрсетіледі). Әр элемент "Implemented" немесе "Planned (v0.3+)" деп белгіленген.
 - PostgreSQL/Prisma негізіндегі Node.js API: тіркелу, кіру, шығу, 15 минуттық access token және HttpOnly cookie ішіндегі 7 күндік ауыспалы refresh token, 5 сәтсіз әрекеттен кейін аккаунтты бұғаттау.
+- Сабақ жоспары генерациямен бірге `lesson_plans` және `lesson_plan_modules` кестелеріне сақталады; тізім, мәлімет және өшіру маршруттары тек авторға қолжетімді.
 - Мұғалімнің пәні `subjects` және `teacher_subjects` кестелерінде сақталады.
 - Құпиясөзді қалпына келтіру: «Құпиясөзді ұмыттыңыз ба?» сілтемесі email-ге 30 минуттық бір реттік сілтеме жібереді (`password_reset_tokens` кестесі). SMTP бапталмаса, хат API консоліне шығады.
 
@@ -36,7 +37,7 @@ Student: Shattyk Rahmetolla, Assel Sergazy
 - CHECK шектеулері бар SQL миграциясы және сынақ деректері (`prisma/migrations/`, `prisma/seed.sql`).
 - Алғашқы 3 кестелік ERD нормализацияланып, жаңа схемаға ауыстырылды. Ескі нұсқа [docs/legacy/](./docs/legacy/) папкасында сақталған.
 
-**Шектеу:** аккаунттар мен мұғалімнің пәні дерекқорда сақталады, ал генерацияланған жоспарлар әлі сақталмайды, тек браузер жадында тұрады.
+**Шектеу:** жоспарлар дерекқорда сақталады, бірақ қазіргі интерфейсте сақталған жоспарлар тізімі мен жеке жоспарын ашу беті әлі жоқ. Генерацияланған жоспардың ағымдағы көрінісі браузер жадында сақталады.
 
 ### Frontend development
 
@@ -59,7 +60,7 @@ Run the built-in Node.js test runner from the project root:
 npm test
 ```
 
-Verified with this change: **14 tests passed, 0 failed**. The suite covers shared input validation, the in-memory API rate limiter, access-token issue/verification, mocked frontend API requests, and matching Kazakh/Russian/English translation keys. These tests do not require a database.
+Verified with this change: **21 tests passed, 0 failed**. The suite covers shared input validation, lesson-plan ID validation and ownership-scoped plan operations, the in-memory API rate limiter, access-token issue/verification, mocked frontend API requests, and matching Kazakh/Russian/English translation keys. These tests do not require a database.
 
 ### Database setup
 
@@ -77,18 +78,18 @@ The relational design (Deliverable 2, release `v0.2.0`) targets **PostgreSQL 16*
    ```sh
    npm install
    npm run db:validate   # check prisma/schema.prisma
-   npm run db:migrate    # create tables, indexes, foreign keys and CHECK constraints (v0.2 init + v0.3 auth + password reset)
+   npm run db:migrate    # create tables, indexes, foreign keys, CHECK constraints and follow-up migrations
    npm run db:seed       # load fictional sample data from prisma/seed.sql
    ```
 
-The API stores accounts, refresh tokens and each teacher's subjects in this database. Generated lesson plans are not saved yet (kept in browser memory). The seed users cannot sign in because their password hashes are placeholders; create a new account instead.
+The API stores accounts, refresh tokens, each teacher's subjects, and generated lesson plans with their ordered modules in this database. The current frontend does not yet offer a saved-plan list/detail view. The seed users cannot sign in because their password hashes are placeholders; create a new account instead.
 
 ### Repository map
 
 | Path | Purpose |
 | --- | --- |
 | `frontend/` | React + Vite lesson-plan generator (`app.jsx`, `apiClient.js`, `index.html`, `styles.css`, `translations.js` for Kazakh/Russian/English text) |
-| `server/` | Node.js API: routes and auth middleware (`index.js`), `authService.js`, `tokenService.js`, `passwordResetService.js`, `mailer.js`, `subjectService.js`, `rateLimiter.js` |
+| `server/` | Node.js API: routes and auth middleware (`index.js`), `authService.js`, `tokenService.js`, `lessonPlanService.js`, `passwordResetService.js`, `mailer.js`, `subjectService.js`, `rateLimiter.js` |
 | `shared/` | Validation rules and lesson-plan templates used by both the frontend and the API |
 | `vite.config.js` | Vite root and `/api` proxy to the local API server |
 | `docs/erd.pdf`, `docs/erd.png`, `docs/erd.svg` | Crow's Foot ERD |

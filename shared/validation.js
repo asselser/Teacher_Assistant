@@ -5,6 +5,7 @@ import { supportedLanguages } from './lessonTemplates.js';
 export const gradeOptions = Array.from({ length: 11 }, (_, offset) => String(offset + 1));
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const uuidPattern = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 // Custom subjects may use letters from any language, digits, spaces, and light punctuation.
 const customSubjectPattern = /^[\p{L}\p{N}][\p{L}\p{N} .,'&()-]*$/u;
 
@@ -106,4 +107,8 @@ export function validateLessonRequest(input) {
   if (!supportedLanguages.includes(values.language)) fieldErrors.language = 'languageInvalid';
 
   return { values, fieldErrors };
+}
+
+export function validateLessonPlanId(id) {
+  return typeof id === 'string' && uuidPattern.test(id) ? '' : 'planIdInvalid';
 }

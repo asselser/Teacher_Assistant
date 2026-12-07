@@ -6,7 +6,7 @@
 - **Team:** Shattyk Rahmetolla, Assel Sergazy
 - **Document version:** 0.3.0 (Deliverable 3: System Analysis and UML). Supersedes the v0.2.0 specification.
 - **Current scope:** Lesson-plan generator prototype with teacher accounts (v0.3 auth) and a Kazakh / Russian / English interface
-- **Status:** Prototype. The frontend and a Node.js API on PostgreSQL (Prisma) exist. Implemented API parts: authentication (FR-07 to FR-09), password reset by email link (FR-23, FR-24), the teacher's subject, and lesson-plan generation (FR-04, FR-22). Saving and managing plans (FR-10 and later) is not built yet.
+- **Status:** Prototype. The frontend and a Node.js API on PostgreSQL (Prisma) exist. Implemented API parts: authentication (FR-07 to FR-09), password reset by email link (FR-23, FR-24), the teacher's subject, lesson-plan generation and persistence (FR-04, FR-10, FR-22), author-scoped listing and retrieval (FR-13), and deletion of eligible drafts (FR-19). Editing, publishing, objectives linking and scheduling remain planned.
 - **Primary artifact:** React web interface for generating lesson plans in three languages
 - **Related documents:** [database-schema.md](./database-schema.md) (ERD and schema), [diagrams/](./diagrams/) (UML), [../development.md](../development.md) (developer guide)
 
@@ -17,7 +17,7 @@ Every requirement, use case and diagram element carries one of two statuses:
 | Status | Meaning |
 | --- | --- |
 | **Implemented** | Works in the current repository (`frontend/app.jsx`, `server/`, `shared/`) or exists as a verified artifact (`prisma/` migration). It can be demonstrated or tested today. |
-| **Planned (v0.3+)** | Designed in this document but not built. That covers saving and managing lesson plans, class scheduling, quizzes, flashcards and admin review. |
+| **Planned (v0.3+)** | Designed in this document but not built. This covers the remaining plan editing and lifecycle features, class scheduling, quizzes, flashcards and admin review. |
 
 ---
 
@@ -63,7 +63,8 @@ Teacher Assistant is a web application where a teacher picks a subject and topic
 | --- | --- | --- |
 | Generate lesson-plan modules from subject + topic | FR-01 to FR-06 | **Implemented** (template content in Kazakh, Russian or English, not curriculum content) |
 | Accounts and sessions | FR-07 to FR-09, FR-23, FR-24 | **Implemented** (Node.js API, PostgreSQL through Prisma, JWT + rotating refresh tokens, password reset by email link) |
-| Save, edit, publish, archive, list and delete lesson plans | FR-10 to FR-13, FR-19 | Planned (v0.3+) |
+| Save generated plans, list/read a teacher's plans, and delete eligible drafts | FR-10, FR-13, FR-19 | **Implemented** (API; the saved-plan UI is planned) |
+| Edit, publish, archive and schedule lesson plans | FR-11, FR-12, FR-15 | Planned (v0.3+) |
 | Link plans to curriculum objectives, schedule them for classes | FR-14, FR-15 | Planned (v0.3+) |
 | Quizzes and flashcard decks | FR-16, FR-17, FR-20 | Planned (v0.3+) |
 | Methodologist (ADMIN) review | FR-18 | Planned (v0.3+) |
@@ -105,8 +106,8 @@ Priority uses MoSCoW: **M**ust, **S**hould, **C**ould, **W**on't (this release).
 | --- | --- | --- | --- | --- |
 | FR-01 | The system shall display a lesson-plan generator containing a subject selector, a topic field, a submit control, a status region and a generated-module area. | M | **Implemented** | After sign-in, the planner page shows all five elements plus a grade selector (grades 1–11), with the submit control below the fields. Each form control has a visible associated `<label>`. The subject list offers five default subjects plus "Other", which reveals a free-text field. |
 | FR-02 | The system shall reject a blank or whitespace-only topic before any network request is sent. | M | **Implemented** | Submitting `""` or `"   "` sends 0 requests, a field-level error appears under the topic field, the status region shows "Enter a topic before generating a lesson plan." (in the selected language), and focus returns to the topic field. |
-| FR-03 | The system shall limit the topic to at most 80 characters. | M | **Implemented** | The topic input has `maxLength=80`, so typing an 81st character has no effect. The generate endpoint rejects a longer topic with `400`; the planned save API does the same (see FR-10). DB: `lesson_plans.topic VARCHAR(80)`. |
-| FR-04 | The system shall generate up to six lesson-plan modules for a valid topic, each showing title, subject, target grade, learning objectives, duration and key activities. | M | **Implemented** | `POST /api/lesson-plans/generate` returns 6 modules (warm-up, new material, guided practice, group work, assessment, reflection; 45 minutes in total). The page shows them as one continuous lesson plan: a header with topic, subject, target grade and total duration, then all learning objectives, then the lesson flow with each stage's title, duration and key activities. Content is filled from fixed templates in `shared/lessonTemplates.js`, not from an AI model. |
+| FR-03 | The system shall limit the topic to at most 80 characters. | M | **Implemented** | The topic input has `maxLength=80`, so typing an 81st character has no effect. The generate endpoint rejects a longer topic with `400` before creating a plan. DB: `lesson_plans.topic VARCHAR(80)`. |
+| FR-04 | The system shall generate up to six lesson-plan modules for a valid topic, each showing title, subject, target grade, learning objectives, duration and key activities. | M | **Implemented** | `POST /api/lesson-plans/generate` returns 6 modules (warm-up, new material, guided practice, group work, assessment, reflection; 45 minutes in total) and persists the generated plan and modules. The page shows them as one continuous lesson plan: a header with topic, subject, target grade and total duration, then all learning objectives, then the lesson flow with each stage's title, duration and key activities. Content is filled from fixed templates in `shared/lessonTemplates.js`, not from an AI model. |
 | FR-05 | The system shall announce loading and successful generation through a polite live region. | M | **Implemented** | During the request the region reads "Building your lesson plan...". After success it reads "Lesson plan for \"<topic>\" is ready (Grade N, 6 stages)." (shown here in English; the text follows the selected language). The region has `role="status"` and `aria-live="polite"`. |
 | FR-06 | The system shall clear previously generated modules and announce an error when generation fails. | M | **Implemented** | With the API unreachable or a non-2xx response, no lesson plan remains and the region reads "Unable to generate the lesson plan. …" in the selected language. |
 | FR-21 | The system shall let the user switch the interface between Kazakh, Russian and English at any time. | S | **Implemented** | The header shows Қазақ тілі, Русский язык and English buttons; the active one has `aria-pressed="true"`, a filled style and an underline. Choosing one immediately translates all labels, options, field errors, status messages and the page title, sets `<html lang>`, and is kept in `localStorage` after reload. Without a saved choice, a supported browser language is used, otherwise Kazakh. |
@@ -116,16 +117,16 @@ Priority uses MoSCoW: **M**ust, **S**hould, **C**ould, **W**on't (this release).
 | FR-09 | The system shall end a session on logout and require re-authentication when the refresh token has expired or been revoked. | M | **Implemented** | `POST /api/auth/logout` returns `204` and revokes the refresh token. `POST /api/auth/refresh` with a revoked or 7-day-old token returns `401`, and the UI shows the login form. |
 | FR-23 | The system shall email a one-time password reset link, valid for 30 minutes, to a registered active account on request, without revealing whether the email is registered. | S | **Implemented** | The sign-in form has a "Forgot your password?" link to a form with one email field. `POST /api/auth/password/forgot` with `{ email, language }` returns `202` for registered and unknown emails alike (an invalid email format returns `400`). For an active account, a random 32-byte token is created, only its SHA-256 hash is stored in `password_reset_tokens`, older unused links of that user stop working, and an email in the selected language contains `<APP_URL>/#reset=<token>`. A second request within 60 seconds sends no new email. Without `SMTP_HOST` the email is printed in the API console instead of being sent. |
 | FR-24 | The system shall let the holder of a valid reset link set a new password, then end all of that account's sessions. | S | **Implemented** | Opening the link shows a form with the new password and its repetition (same rules as FR-07; a mismatch gives a field-level error before any request). `POST /api/auth/password/reset` with `{ token, password, confirmPassword }` returns `204`, stores the new bcrypt hash, clears the login lockout, marks the link used and revokes every refresh token of the user. An unknown, used or expired link returns `400` (`resetLinkInvalid`), and the UI offers to request a new one. After success the UI shows the sign-in form with "Your password has been updated." The old password then returns `401`. |
-| FR-10 | The system shall save a generated lesson plan for the authenticated teacher as a `DRAFT` with at least one module. | M | Planned (v0.3+) | `POST /api/lesson-plans` returns `201` and a `Location` header. Rows are inserted into `lesson_plans` (status `DRAFT`) and `lesson_plan_modules` (positions 1..N) in one transaction. A blank topic or one longer than 80 characters returns `400`, a CHECK violation returns `422`, and a duplicate module position returns `409`. |
+| FR-10 | The system shall save a generated lesson plan for the authenticated teacher as a `DRAFT` with at least one module. | M | **Implemented** | `POST /api/lesson-plans/generate` returns `200` with the generated modules and saved plan. A nested Prisma create writes `lesson_plans` (status `DRAFT`) and ordered `lesson_plan_modules` together; stage objectives are stored with each module. Invalid topic, subject, grade or language returns `400` with `{ error, fieldErrors }`. |
 | FR-11 | The system shall let the author edit the topic, grade, duration and modules of a `DRAFT` lesson plan. | S | Planned (v0.3+) | `PATCH /api/lesson-plans/{id}` returns `200` and updates `updated_at`. Editing a `PUBLISHED` or `ARCHIVED` plan returns `409`, and a non-author gets `403`. |
 | FR-12 | The system shall change a lesson plan's status only along the transitions of the LessonPlan state machine (publish, unpublish, archive, restore). | S | Planned (v0.3+) | `POST /api/lesson-plans/{id}/publish` succeeds only when the plan has ≥ 1 module and ≥ 1 objective. `/unpublish` and `/restore` require 0 `class_lessons`. Any other transition returns `409`. The stored status is always one of `DRAFT`, `PUBLISHED` or `ARCHIVED` (`lesson_plans_status_chk`). |
-| FR-13 | The system shall list the authenticated teacher's lesson plans, newest first, 20 per page, optionally filtered by status. | M | Planned (v0.3+) | `GET /api/lesson-plans?page=1&status=DRAFT` returns ≤ 20 items ordered by `created_at DESC`, only with `author_id` = the caller, served by index `lesson_plans_author_id_created_at_idx`. |
+| FR-13 | The system shall list the authenticated teacher's lesson plans newest first and allow retrieval of an individual plan. | M | **Implemented** | `GET /api/lesson-plans` returns only the caller's plans in `created_at DESC` order. `GET /api/lesson-plans/{id}` returns an individual plan only when its `author_id` matches the caller; missing or another teacher's plan returns `404`. Invalid UUIDs return `400`. |
 | FR-14 | The system shall link a lesson plan to one or more curriculum learning objectives of the plan's subject. | S | Planned (v0.3+) | `PUT /api/lesson-plans/{id}/objectives` with objective IDs returns `200` and replaces the rows in `lesson_plan_objectives`. An objective from another subject returns `422`. |
 | FR-15 | The system shall schedule a `PUBLISHED` lesson plan for one of the teacher's class groups on a date. | S | Planned (v0.3+) | `POST /api/class-groups/{id}/lessons` returns `201` and inserts into `class_lessons`. Booking the same plan for the same class on the same date returns `409`, and a non-`PUBLISHED` plan returns `409`. |
 | FR-16 | The system shall create a quiz, standalone or attached to a lesson plan, in which every question has at least two options and at least one correct option. | S | Planned (v0.3+) | `POST /api/quizzes` returns `201` and inserts into `quizzes`, `quiz_questions` and `question_options`. A question with < 2 options or 0 correct options returns `400`. `lesson_plan_id` may be `null`. |
 | FR-17 | The system shall create a flashcard deck, standalone or attached to a lesson plan, with non-blank front and back text on every card. | C | Planned (v0.3+) | `POST /api/flashcard-decks` returns `201`. A blank side returns `400` (DB guard: `flashcards_text_not_blank_chk`). |
 | FR-18 | The system shall let an ADMIN list `PUBLISHED` lesson plans of all teachers by subject and grade, and archive a non-compliant plan. | C | Planned (v0.3+) | `GET /api/admin/lesson-plans?subjectId=&gradeLevel=` returns `200` for an ADMIN and `403` for a TEACHER. `POST /api/lesson-plans/{id}/archive` by an ADMIN sets status `ARCHIVED`. Review comments are out of scope. |
-| FR-19 | The system shall delete a `DRAFT` lesson plan that has never been scheduled, together with its modules and objective links. | S | Planned (v0.3+) | `DELETE /api/lesson-plans/{id}` returns `204`, cascades to modules and objective links, and sets `lesson_plan_id = NULL` on related quizzes and decks. A plan with `class_lessons` returns `409` (FK RESTRICT). |
+| FR-19 | The system shall delete a `DRAFT` lesson plan that has never been scheduled, together with its modules and objective links. | S | **Implemented** | `DELETE /api/lesson-plans/{id}` returns `204` only for the authenticated author of an unscheduled `DRAFT`; a missing or another teacher's plan returns `404`, and a non-draft or scheduled plan returns `409`. Modules and objective links cascade, and related quizzes and decks have `lesson_plan_id` set to `NULL`. |
 | FR-20 | The system shall present a quiz one question at a time in a full-screen class mode and reveal the correct option(s) on the teacher's command. | C | Planned (v0.4+) | In class mode, only one question is visible, and correct options are marked with text and an icon, not colour alone, after "Reveal". No student data is stored. |
 
 **Won't (this release):** presentation builder, worksheet generator, student accounts and quiz attempts, review comments (see 3.3).
@@ -166,7 +167,7 @@ Priority uses MoSCoW: **M**ust, **S**hould, **C**ould, **W**on't (this release).
 | NFR-M1 | Maintainability | Code stays simple and conventional. | React UI in components, CSS only in `styles.css`, no inline styles. Conventional Commits. Each service class has one responsibility (see CRC cards). | Code review checklist, `npm run build` passes | **Implemented** (frontend), Planned (v0.3+) (services) |
 | NFR-M2 | Maintainability | Schema changes are versioned. | Every change ships as a Prisma migration in Git. `docs/database-schema.md` and the diagrams are updated in the same commit. | PR review, `npm run db:validate` | **Implemented** |
 | NFR-D1 | Data integrity | The database rejects invalid data even if the API has a bug. | 22 CHECK constraints (e.g. `lesson_plans_status_chk`, `lesson_plans_topic_not_blank_chk`, `class_groups_academic_year_chk`), UNIQUE keys and FK RESTRICT/CASCADE/SET NULL as listed in database-schema.md §4 | Constraint test suite run on the PostgreSQL engine (database-schema.md §6.2) | **Implemented** (schema) |
-| NFR-D2 | Data integrity | Multi-row writes are atomic. | Saving a plan with modules and objectives is one transaction. On any error, 0 rows persist. | Integration test injecting a CHECK failure on the 3rd module | Planned (v0.3+) |
+| NFR-D2 | Data integrity | Related writes are atomic. | Saving a generated plan, its modules and the teacher-subject assignment uses one Prisma transaction; module objective text is stored in each module row. A failed write rolls back the plan and its modules. | Prisma nested-write behavior; database integration verification remains pending | **Implemented** (API; live DB verification pending) |
 
 ---
 
@@ -176,12 +177,12 @@ Priority uses MoSCoW: **M**ust, **S**hould, **C**ould, **W**on't (this release).
 2. A signed-out teacher sees only the account page and registers (first name, last name, email, password) or signs in. A teacher who forgot the password asks for a reset link by email and sets a new password from that link.
 3. After sign-in, the planner page opens. The teacher picks a subject (a default one, or "Other" with free text), a grade (1–11) and a topic. A default subject is saved to the account as soon as it is chosen.
 4. The teacher submits the form and sees loading feedback.
-5. The API validates the request, saves the subject, and returns six modules in the selected language.
+5. The API validates the request, generates six modules, and saves the `DRAFT` plan, modules and teacher-subject assignment in one transaction.
 6. The interface shows the modules as one continuous lesson plan and announces success or a request error.
 
-The planned end-to-end workflow (generate → save → publish → schedule) is modelled in [diagrams/behavioral/activity.md](./diagrams/behavioral/activity.md).
+The implemented end-to-end workflow is generate → save. Publishing and scheduling are planned and modelled in [diagrams/behavioral/activity.md](./diagrams/behavioral/activity.md).
 
-### 7.1 Planned REST API surface (v0.3+)
+### 7.1 REST API surface (implemented and planned)
 
 These endpoints are used consistently by the activity diagram, the sequence diagrams and this SRS. The last column shows which ones exist today.
 
@@ -193,12 +194,12 @@ These endpoints are used consistently by the activity diagram, the sequence diag
 | `POST /api/auth/logout` | FR-09 | `204` | **Implemented** |
 | `POST /api/auth/password/forgot` | FR-23 | `202` | **Implemented** |
 | `POST /api/auth/password/reset` | FR-24 | `204` | **Implemented** |
-| `POST /api/lesson-plans/generate` | FR-04 (server-side version), FR-22 | `200` | **Implemented** (template content) |
-| `POST /api/lesson-plans` | FR-10 | `201` | Planned |
-| `GET /api/lesson-plans` | FR-13 | `200` | Planned |
+| `POST /api/lesson-plans/generate` | FR-04, FR-10, FR-22 | `200` | **Implemented** (generates and saves a draft) |
+| `GET /api/lesson-plans` | FR-13 | `200` | **Implemented** (caller-owned plans, newest first) |
+| `GET /api/lesson-plans/{id}` | FR-13 | `200`, `400`, `404` | **Implemented** (author-scoped) |
 | `PATCH /api/lesson-plans/{id}` | FR-11 | `200` | Planned |
 | `POST /api/lesson-plans/{id}/publish`, `/unpublish`, `/archive`, `/restore` | FR-12, FR-18 | `200` | Planned |
-| `DELETE /api/lesson-plans/{id}` | FR-19 | `204` | Planned |
+| `DELETE /api/lesson-plans/{id}` | FR-19 | `204`, `400`, `404`, `409` | **Implemented** (author-scoped eligible drafts) |
 | `PUT /api/lesson-plans/{id}/objectives` | FR-14 | `200` | Planned |
 | `POST /api/class-groups/{id}/lessons` | FR-15 | `201` | Planned |
 | `POST /api/quizzes` | FR-16 | `201` | Planned |
@@ -226,22 +227,22 @@ UC IDs refer to [diagrams/behavioral/use-case.md](./diagrams/behavioral/use-case
 | FR-01 | UC-01 | UC, ACT | none (UI only) | Implemented |
 | FR-02 | UC-02 | UC, ACT, SEQ-1 | `lesson_plans` (`topic_not_blank_chk`) | Implemented |
 | FR-03 | UC-02 | UC, ACT, SEQ-1 | `lesson_plans` (`topic VARCHAR(80)`) | Implemented |
-| FR-04 | UC-01 | UC, ACT, CRC, CD | none (in memory). Saved later in `lesson_plan_modules`. | Implemented |
+| FR-04 | UC-01 | UC, ACT, CRC, CD | `lesson_plans`, `lesson_plan_modules` | Implemented |
 | FR-05 | UC-01 | UC, ACT, SEQ-1 | none | Implemented |
 | FR-06 | UC-03 | UC, ACT | none | Implemented |
 | FR-07 | UC-04 | UC, SM-S, CRC, CD | `users` | Implemented |
 | FR-08 | UC-05 | UC, SM-S, SEQ-2, CRC, CD | `users`, `refresh_tokens` | Implemented |
 | FR-09 | UC-06 | UC, SM-S, SEQ-1 (401 branch) | `users`, `refresh_tokens` | Implemented |
-| FR-10 | UC-07 | UC, ACT, SM-LP, SEQ-1, CRC, CD | `lesson_plans`, `lesson_plan_modules`, `lesson_plan_objectives` | Planned (v0.3+) |
+| FR-10 | UC-07 | UC, ACT, SM-LP, SEQ-1, CRC, CD | `lesson_plans`, `lesson_plan_modules` | Implemented |
 | FR-11 | UC-08 | UC, SM-LP, CD | `lesson_plans`, `lesson_plan_modules` | Planned (v0.3+) |
 | FR-12 | UC-09 | UC, SM-LP, CD | `lesson_plans`, `lesson_plan_objectives`, `class_lessons` | Planned (v0.3+) |
-| FR-13 | UC-10 | UC, CRC, CD | `lesson_plans` | Planned (v0.3+) |
+| FR-13 | UC-10 | UC, CRC, CD | `lesson_plans`, `lesson_plan_modules` | Implemented |
 | FR-14 | UC-11 | UC, CD | `lesson_plan_objectives`, `learning_objectives` | Planned (v0.3+) |
 | FR-15 | UC-12 | UC, SM-LP, CD | `class_lessons`, `class_groups` | Planned (v0.3+) |
 | FR-16 | UC-13, UC-14 | UC, CRC, CD | `quizzes`, `quiz_questions`, `question_options` | Planned (v0.3+) |
 | FR-17 | UC-15 | UC, CRC, CD | `flashcard_decks`, `flashcards` | Planned (v0.3+) |
 | FR-18 | UC-16 | UC, SM-LP, CD | `lesson_plans`, `users` | Planned (v0.3+) |
-| FR-19 | UC-17 | UC, SM-LP, CD | `lesson_plans` (+ CASCADE / SET NULL children) | Planned (v0.3+) |
+| FR-19 | UC-17 | UC, SM-LP, CD | `lesson_plans` (+ CASCADE / SET NULL children) | Implemented |
 | FR-20 | UC-18 | UC, CD | `quizzes`, `quiz_questions`, `question_options` (read only) | Planned (v0.4+) |
 | FR-21 | not modelled yet | not modelled yet | none (browser `localStorage`) | Implemented |
 | FR-22 | not modelled yet | not modelled yet | none (generated per request) | Implemented |
@@ -254,8 +255,8 @@ UC IDs refer to [diagrams/behavioral/use-case.md](./diagrams/behavioral/use-case
 
 - The frontend tracks the language, signed-in teacher, subject, grade, topic, field errors, generated modules, loading state and status feedback in React state. Status messages are stored as keys so they re-render in a newly chosen language.
 - Module text comes from fixed templates in three languages (`shared/lessonTemplates.js`). It is a structured starting point, not verified curriculum content or AI-generated lesson plans.
-- Generated plans are in memory and reset on page refresh. Accounts, sessions and each teacher's subjects are stored in PostgreSQL.
-- The API (`server/`) uses Prisma with the schema in `prisma/schema.prisma`. It reads and writes `users`, `refresh_tokens`, `password_reset_tokens`, `subjects` and `teacher_subjects`; the other tables are not used yet.
+- The currently displayed plan is held in React state and resets on page refresh. Generated plans and their modules are saved in PostgreSQL and can be listed, retrieved and deleted through author-scoped API routes; the frontend does not yet expose the saved-plan manager.
+- The API (`server/`) uses Prisma with the schema in `prisma/schema.prisma`. It reads and writes `users`, `refresh_tokens`, `password_reset_tokens`, `subjects`, `teacher_subjects`, `lesson_plans` and `lesson_plan_modules`; other planned tables are not used yet.
 - The subject list comes from the `subjects` table (the 10 seed subjects), with names translated by `subjects.code` in `shared/lessonTemplates.js`. A subject typed under "Other" is stored as a new `subjects` row with a `CUSTOM_` code and linked through `teacher_subjects`.
 - Password reset works through an emailed link (FR-23, FR-24). Real sending needs the `SMTP_*` settings in `.env`; without them the email, including the link, is printed in the API console. There is no email verification or account deletion yet. The auth rate limit is kept in memory per API process, and behind the Vite proxy every browser shares the proxy's address.
 - The persistent data model is specified in [database-schema.md](./database-schema.md) and implemented in `prisma/schema.prisma` for PostgreSQL 16. It has 16 tables (14 from v0.2.0 plus `refresh_tokens` and `password_reset_tokens` from v0.3) covering users, sessions, subjects, class groups, curriculum objectives, lesson plans and their modules, scheduled class lessons, quizzes and flashcard decks. `prisma/seed.sql` loads fictional sample data; its password hashes are placeholders, so seed users cannot sign in.

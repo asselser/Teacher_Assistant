@@ -5,7 +5,7 @@ This document has two state machines:
 1. **LessonPlan lifecycle:** the states of one `lesson_plans` row.
 2. **User session lifecycle:** the authentication states of one browser session.
 
-Every transition is labelled `event [guard] / action`. The LessonPlan machine is **Planned (v0.3+)**: generated modules are kept in memory and have no status field yet. The session machine is **Implemented** in `server/authService.js`, `server/tokenService.js` and `frontend/apiClient.js`. The LessonPlan states are already enforced in the database by `lesson_plans_status_chk` (`status IN ('DRAFT','PUBLISHED','ARCHIVED')`).
+Every transition is labelled `event [guard] / action`. LessonPlan creation (T1) and eligible draft deletion (T9) are implemented by the API; editing, objectives linking, publishing, scheduling, archiving and restoring are planned. The session machine is **Implemented** in `server/authService.js`, `server/tokenService.js` and `frontend/apiClient.js`. The LessonPlan states are enforced in the database by `lesson_plans_status_chk` (`status IN ('DRAFT','PUBLISHED','ARCHIVED')`).
 
 ## 1. LessonPlan lifecycle
 
@@ -28,7 +28,7 @@ State meanings: **DRAFT** is editable. It is the only state in which topic, grad
 
 | # | From → To | Event (API call) | Guard | Action | FR |
 | --- | --- | --- | --- | --- | --- |
-| T1 | [*] → DRAFT | `save` (`POST /api/lesson-plans`) | topic trimmed is 1 to 80 characters, ≥ 1 module | INSERT plan (status `DRAFT`) + modules (+ objective links) in one transaction | FR-10 |
+| T1 | [*] → DRAFT | `generate` (`POST /api/lesson-plans/generate`) | topic trimmed is 1 to 80 characters, valid subject and grade, ≥ 1 generated module | INSERT plan (status `DRAFT`) + ordered modules with objective text in one nested Prisma write | FR-04, FR-10 |
 | T2 | DRAFT → DRAFT | `edit` (`PATCH /api/lesson-plans/{id}`) | caller is author | UPDATE fields, `updated_at` | FR-11 |
 | T3 | DRAFT → DRAFT | `linkObjectives` (`PUT /api/lesson-plans/{id}/objectives`) | every objective's `subject_id` = plan's `subject_id` | replace rows in `lesson_plan_objectives` | FR-14 |
 | T4 | DRAFT → PUBLISHED | `publish` (`POST /api/lesson-plans/{id}/publish`) | ≥ 1 module, ≥ 1 objective, topic not blank | `status = 'PUBLISHED'`, `updated_at` | FR-12 |
@@ -36,7 +36,7 @@ State meanings: **DRAFT** is editable. It is the only state in which topic, grad
 | T6 | PUBLISHED → DRAFT | `unpublish` (`POST /api/lesson-plans/{id}/unpublish`) | 0 `class_lessons` | `status = 'DRAFT'` | FR-12 |
 | T7 | PUBLISHED → ARCHIVED | `archive` (`POST /api/lesson-plans/{id}/archive`) | caller is author or `role = 'ADMIN'` | `status = 'ARCHIVED'` | FR-12, FR-18 |
 | T8 | ARCHIVED → DRAFT | `restore` (`POST /api/lesson-plans/{id}/restore`) | caller is author, 0 `class_lessons` | `status = 'DRAFT'` | FR-12 |
-| T9 | DRAFT → [*] | `delete` (`DELETE /api/lesson-plans/{id}`) | 0 `class_lessons` | DELETE. Modules and objective links CASCADE, quizzes and decks SET NULL. | FR-19 |
+| T9 | DRAFT → [*] | `delete` (`DELETE /api/lesson-plans/{id}`) | caller is author, 0 `class_lessons` | DELETE. Modules and objective links CASCADE, quizzes and decks SET NULL. | FR-19 |
 
 Any event not listed for the current state, such as `edit` on PUBLISHED or `publish` on ARCHIVED, is rejected with `409 Conflict`, and the status does not change.
 
@@ -109,11 +109,12 @@ S13 also affects the account's other devices: their refresh tokens are revoked, 
 | Element | FR / NFR | DB artefact | Status |
 | --- | --- | --- | --- |
 | States DRAFT, PUBLISHED, ARCHIVED | FR-12 | `lesson_plans.status` + `lesson_plans_status_chk` | Planned (v0.3+). The CHECK constraint is Implemented. |
-| T1 save guard | FR-02, FR-03, FR-10 | `lesson_plans_topic_not_blank_chk`, `topic VARCHAR(80)` | Planned (v0.3+) |
+| T1 save guard | FR-02, FR-03, FR-10 | `lesson_plans_topic_not_blank_chk`, `topic VARCHAR(80)` | Implemented |
 | T4 publish guard (objectives ≥ 1) | FR-12, FR-14 | `lesson_plan_objectives` | Planned (v0.3+) |
-| T5 schedule, T6/T8/T9 `class_lessons = 0` guards | FR-12, FR-15, FR-19 | `class_lessons` UNIQUE + `ON DELETE RESTRICT` | Planned (v0.3+) |
+| T5 schedule, T6/T8 `class_lessons = 0` guards | FR-12, FR-15 | `class_lessons` UNIQUE + `ON DELETE RESTRICT` | Planned (v0.3+) |
+| T9 author and `class_lessons = 0` delete guard | FR-19 | `lesson_plans.author_id` filter + `ON DELETE RESTRICT` | Implemented |
 | T7 archive by ADMIN | FR-18 | `users.role` + `users_role_chk` | Planned (v0.3+) |
-| T9 delete actions | FR-19 | CASCADE on modules and objectives, SET NULL on `quizzes.lesson_plan_id` and `flashcard_decks.lesson_plan_id` | Planned (v0.3+) |
+| T9 delete actions | FR-19 | CASCADE on modules and objectives, SET NULL on `quizzes.lesson_plan_id` and `flashcard_decks.lesson_plan_id` | Implemented (API author check and draft guard; FK protects scheduled plans) |
 | Session machine | FR-07, FR-08, FR-09, FR-23, FR-24, NFR-S2, NFR-S5 | `users.is_active`, `users.failed_login_attempts`, `users.last_failed_login_at`, `users.locked_until`, `refresh_tokens` (v0.3 migration `20261126000000_auth_sessions`), `password_reset_tokens` (migration `20261130000000_password_reset`) | Implemented. The refresh token is kept in an HttpOnly cookie and the access token in page memory. |
 
 - Event names map one-to-one to the endpoints in specifications.md §7.1 and to the methods `publish()`, `unpublish()`, `archive()`, `restore()` and `canPublish()` on `LessonPlan` in the [class diagram](../structural/class-diagram.md).

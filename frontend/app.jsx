@@ -9,7 +9,7 @@ import {
   validateRegistration,
   validateSignIn
 } from '../shared/validation.js';
-import { gradeLabel, minutesLabel, subjectLabel, supportedLanguages } from '../shared/lessonTemplates.js';
+import { buildLessonModules, gradeLabel, minutesLabel, subjectLabel, supportedLanguages } from '../shared/lessonTemplates.js';
 import * as apiClient from './apiClient.js';
 import { apiRequest } from './apiClient.js';
 import { translations } from './translations.js';
@@ -638,8 +638,14 @@ function LessonPlanner({ user, initialMessage, onUserUpdated }) {
 
   // Rebuild an existing plan in the newly chosen language so the whole page matches it.
   useEffect(() => {
-    if (lastRequest && lastRequest.language !== language && !isLoading) {
-      requestPlans({ ...lastRequest, language });
+    if (lastRequest && planSubject && lastRequest.language !== language && !isLoading) {
+      const translatedRequest = { ...lastRequest, language };
+      setPlans(buildLessonModules({ ...translatedRequest, subject: planSubject }));
+      setLastRequest(translatedRequest);
+      setStatusMessage({
+        key: 'generated',
+        params: { topic: translatedRequest.topic, grade: translatedRequest.grade, count: plans.length }
+      });
     }
   }, [language]);
 

@@ -52,8 +52,8 @@ export async function resolveSubject(subjectInput) {
   return findOrCreateCustomSubject(subjectInput.name);
 }
 
-export async function assignSubject(userId, subjectId) {
-  await prisma.teacherSubject.upsert({
+export async function assignSubject(userId, subjectId, database = prisma) {
+  await database.teacherSubject.upsert({
     where: { userId_subjectId: { userId, subjectId } },
     update: { assignedAt: new Date() },
     create: { userId, subjectId }

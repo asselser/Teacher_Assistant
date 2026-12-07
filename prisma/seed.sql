@@ -109,14 +109,14 @@ INSERT INTO lesson_plan_objectives (lesson_plan_id, objective_id) VALUES
 ON CONFLICT DO NOTHING;
 
 -- Every plan gets the same three-stage structure; the activity text names its topic.
-INSERT INTO lesson_plan_modules (lesson_plan_id, position, title, activity, duration_minutes)
-SELECT plan.id, stage.position, stage.title, stage.activity_prefix || plan.topic || '.', stage.minutes
+INSERT INTO lesson_plan_modules (lesson_plan_id, position, title, objectives, activity, duration_minutes)
+SELECT plan.id, stage.position, stage.title, stage.objectives_prefix || plan.topic || '.', stage.activity_prefix || plan.topic || '.', stage.minutes
 FROM lesson_plans AS plan
 CROSS JOIN (VALUES
-    (1, 'Starter', 'Warm-up questions that activate prior knowledge about ', 5),
-    (2, 'Main activity', 'Guided practice and pair work on ', 30),
-    (3, 'Reflection', 'Exit ticket and self-assessment on ', 10)
-) AS stage (position, title, activity_prefix, minutes)
+    (1, 'Starter', 'Recall the key ideas of ', 'Warm-up questions that activate prior knowledge about ', 5),
+    (2, 'Main activity', 'Apply new knowledge about ', 'Guided practice and pair work on ', 30),
+    (3, 'Reflection', 'Reflect on what was learned about ', 'Exit ticket and self-assessment on ', 10)
+) AS stage (position, title, objectives_prefix, activity_prefix, minutes)
 WHERE plan.id::text LIKE '44444444-%'
 ON CONFLICT DO NOTHING;
 

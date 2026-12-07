@@ -23,7 +23,7 @@ flowchart TB
         UC01(["UC-01 Generate Lesson Plan"])
         UC02(["UC-02 Validate Topic"])
         UC03(["UC-03 Handle Generation Error"])
-        UC07(["UC-07 Save Lesson Plan"])
+        UC07(["UC-07 Generate and Save Lesson Plan"])
         UC05(["UC-05 Authenticate (Log In)"])
         UC11(["UC-11 Link Curriculum Objectives"])
         UC14(["UC-14 Attach Quiz to Plan"])
@@ -35,6 +35,7 @@ flowchart TB
     UC01 --- External
 
     UC01 -.->|"#lt;#lt;include#gt;#gt;"| UC02
+    UC01 -.->|"#lt;#lt;include#gt;#gt;"| UC07
     UC07 -.->|"#lt;#lt;include#gt;#gt;"| UC05
     UC14 -.->|"#lt;#lt;include#gt;#gt;"| UC13
     UC03 -.->|"#lt;#lt;extend#gt;#gt;"| UC01
@@ -45,7 +46,8 @@ flowchart TB
     classDef planned fill:#ffffff,stroke:#64748b,stroke-width:1.5px,stroke-dasharray:6 4,color:#1e293b
     classDef actor fill:#e0e7ff,stroke:#3730a3,color:#1e1b4b
     class UC01,UC02,UC03 implemented
-    class UC05,UC07,UC11,UC13,UC14 planned
+    class UC05,UC11,UC13,UC14 planned
+    class UC07 implemented
     class Teacher,External actor
 ```
 
@@ -69,9 +71,11 @@ flowchart TB
     Teacher --- UC12
     Teacher --- UC17
 
+    classDef implemented fill:#dcfce7,stroke:#15803d,stroke-width:2px,color:#14532d
     classDef planned fill:#ffffff,stroke:#64748b,stroke-width:1.5px,stroke-dasharray:6 4,color:#1e293b
     classDef actor fill:#e0e7ff,stroke:#3730a3,color:#1e1b4b
-    class UC08,UC09,UC10,UC12,UC17 planned
+    class UC08,UC09,UC12 planned
+    class UC10,UC17 implemented
     class Teacher actor
 ```
 
@@ -225,16 +229,16 @@ flowchart TB
 | Includes / Extends | none |
 | Related FRs | FR-09 |
 
-### UC-07 Save Lesson Plan: Planned (v0.3+)
+### UC-07 Generate and Save Lesson Plan: Implemented (API)
 
 | Field | Value |
 | --- | --- |
 | Actor(s) | Teacher |
-| Preconditions | UC-01 succeeded (modules on screen). |
-| Trigger | Teacher presses **Save plan** |
-| Main flow | 1. The system ensures an authenticated session (includes UC-05). 2. The UI sends `POST /api/lesson-plans` with a Bearer token and a JSON body (subjectId, topic, gradeLevel, durationMinutes, modules[], objectiveIds[]). 3. The server validates the payload. 4. The server inserts `lesson_plans` (status `DRAFT`), `lesson_plan_modules` and `lesson_plan_objectives` in one transaction. 5. The server returns `201 Created` with `Location`. 6. The UI announces "Lesson plan saved as draft." |
-| Alternative / exception flows | 1a. Token missing or expired: `401`, the UI refreshes once and otherwise asks for login. 3a. Blank topic or more than 80 characters: `400`. 4a. CHECK violation: rollback and `422`. 4b. Duplicate module position: `409`. 4c. Database unavailable: `503`, and the UI offers a retry. |
-| Postconditions | One `DRAFT` plan with ≥ 1 module is persisted, or nothing is persisted. |
+| Preconditions | The teacher is authenticated and has selected a valid subject, grade and topic. |
+| Trigger | Teacher presses **Generate lesson plan** |
+| Main flow | 1. The UI validates the form and sends `POST /api/lesson-plans/generate` with a Bearer token. 2. The server validates the request and builds the translated modules. 3. The server uses one nested Prisma create to insert a `DRAFT` row in `lesson_plans` and its ordered `lesson_plan_modules`, including generated objective text. 4. The server returns `200` with the saved plan and generated modules. 5. The UI renders the plan. |
+| Alternative / exception flows | 1a. Token missing or expired: `401`, the UI refreshes once and otherwise asks for login. 2a. Invalid topic, subject, grade or language: `400` with `{ error, fieldErrors }`. 3a. Database error: `500`; no partial plan or modules are persisted by the nested create. |
+| Postconditions | One `DRAFT` plan with its generated modules is persisted, or nothing is persisted. |
 | Includes / Extends | Includes UC-05. Extended by UC-11 and UC-14. |
 | Related FRs | FR-10 |
 
@@ -264,15 +268,15 @@ flowchart TB
 | Includes / Extends | none |
 | Related FRs | FR-12 |
 
-### UC-10 Browse My Plans: Planned (v0.3+)
+### UC-10 Browse My Plans: Implemented (API)
 
 | Field | Value |
 | --- | --- |
 | Actor(s) | Teacher |
 | Preconditions | Authenticated |
 | Trigger | Teacher opens **My plans** |
-| Main flow | 1. The UI sends `GET /api/lesson-plans?page=1`. 2. The server returns ≤ 20 own plans, newest first. 3. The UI lists them with topic, subject, grade and status. 4. The teacher can filter by status or open the next page. |
-| Alternative / exception flows | 2a. No plans: the empty state says "You have no lesson plans yet." |
+| Main flow | 1. The caller sends `GET /api/lesson-plans`. 2. The server returns the caller's plans newest first. 3. The caller can retrieve one of their plans with `GET /api/lesson-plans/{id}`. |
+| Alternative / exception flows | 2a. No plans: an empty list is returned. 3a. A missing or other teacher's plan returns `404`. |
 | Postconditions | none (read only) |
 | Includes / Extends | none |
 | Related FRs | FR-13 |
@@ -355,7 +359,7 @@ flowchart TB
 | Includes / Extends | Includes UC-05 |
 | Related FRs | FR-18 |
 
-### UC-17 Delete Draft Plan: Planned (v0.3+)
+### UC-17 Delete Draft Plan: Implemented (API)
 
 | Field | Value |
 | --- | --- |
@@ -363,7 +367,7 @@ flowchart TB
 | Preconditions | Authenticated author. The plan is `DRAFT` and has never been scheduled. |
 | Trigger | Teacher presses **Delete** and confirms in an on-page dialog |
 | Main flow | 1. The UI sends `DELETE /api/lesson-plans/{id}`. 2. The server deletes the plan. Modules and objective links CASCADE, and quizzes and decks are SET NULL. 3. The server returns `204`, and the UI announces "Draft deleted." |
-| Alternative / exception flows | 2a. The plan has `class_lessons`: FK RESTRICT gives `409` "This plan has been taught; archive it instead." |
+| Alternative / exception flows | 2a. A missing or other teacher's plan returns `404`. 2b. A non-draft or scheduled plan returns `409`. |
 | Postconditions | The plan and its parts are gone. Linked quizzes and decks remain as standalone. |
 | Includes / Extends | none |
 | Related FRs | FR-19 |
@@ -417,16 +421,16 @@ flowchart TB
 | UC-04 | FR-07 | Implemented | [state-machine](./state-machine.md) (session) |
 | UC-05 | FR-08 | Implemented | [state-machine](./state-machine.md), [sequence](../structural/sequence.md) (login) |
 | UC-06 | FR-09 | Implemented | [state-machine](./state-machine.md) |
-| UC-07 | FR-10 | Planned (v0.3+) | [activity](./activity.md), [sequence](../structural/sequence.md), [state-machine](./state-machine.md) |
+| UC-07 | FR-10 | Implemented (API) | [activity](./activity.md), [sequence](../structural/sequence.md), [state-machine](./state-machine.md) |
 | UC-08 | FR-11 | Planned (v0.3+) | [state-machine](./state-machine.md) |
 | UC-09 | FR-12 | Planned (v0.3+) | [state-machine](./state-machine.md) |
-| UC-10 | FR-13 | Planned (v0.3+) | [class-diagram](../structural/class-diagram.md) |
+| UC-10 | FR-13 | Implemented (API; UI planned) | [class-diagram](../structural/class-diagram.md) |
 | UC-11 | FR-14 | Planned (v0.3+) | [class-diagram](../structural/class-diagram.md) |
 | UC-12 | FR-15 | Planned (v0.3+) | [state-machine](./state-machine.md) |
 | UC-13, UC-14 | FR-16 | Planned (v0.3+) | [class-diagram](../structural/class-diagram.md) |
 | UC-15 | FR-17 | Planned (v0.3+) | [class-diagram](../structural/class-diagram.md) |
 | UC-16 | FR-18 | Planned (v0.3+) | [state-machine](./state-machine.md) |
-| UC-17 | FR-19 | Planned (v0.3+) | [state-machine](./state-machine.md) |
+| UC-17 | FR-19 | Implemented (API; UI planned) | [state-machine](./state-machine.md) |
 | UC-18 | FR-20 | Planned (v0.4+) | [class-diagram](../structural/class-diagram.md) |
 | UC-19 | FR-23 | Implemented | [state-machine](./state-machine.md) (session), [sequence](../structural/sequence.md) (password reset) |
 | UC-20 | FR-24 | Implemented | [state-machine](./state-machine.md) (session), [sequence](../structural/sequence.md) (password reset) |

@@ -9,7 +9,7 @@
 | Visual ERD (vector) | [`docs/erd.pdf`](./erd.pdf) |
 | Visual ERD (raster / source) | [`docs/erd.png`](./erd.png), [`docs/erd.svg`](./erd.svg) |
 | Executable ORM schema | [`prisma/schema.prisma`](../prisma/schema.prisma) |
-| SQL migration (tables, indexes, FKs, CHECKs) | [`prisma/migrations/20261106000000_init/migration.sql`](../prisma/migrations/20261106000000_init/migration.sql) |
+| SQL migrations (tables, indexes, FKs, CHECKs and follow-up changes) | [`prisma/migrations/`](../prisma/migrations/) |
 | Sample data | [`prisma/seed.sql`](../prisma/seed.sql) |
 | Previous design (v0.1, kept for the normalization narrative) | [`docs/legacy/erd-v0.1.jpg`](./legacy/erd-v0.1.jpg) |
 
@@ -53,11 +53,13 @@ running games in class.
 
 ![Teacher Assistant ERD](./erd.png)
 
-> **v0.3 note:** the ERD images show the v0.2.0 schema. The v0.3 migration
+> **v0.3 note:** the PNG and PDF exports show the v0.2.0 schema. The editable SVG source includes
+> generated module objective text, but still does not show the authentication additions. The v0.3 migration
 > `20261126000000_auth_sessions` adds three login-throttling columns to `users` and the
-> `refresh_tokens` table (one `users` 1 : 0..N `refresh_tokens` relationship, R19). The
-> migration `20261130000000_password_reset` adds the `password_reset_tokens` table (R20). They
-> are specified in 3.1, 3.15, 3.16 and 4.1 but not yet drawn in `erd.png`, `erd.svg` or `erd.pdf`.
+> `refresh_tokens` table (one `users` 1 : 0..N `refresh_tokens` relationship, R19);
+> `20261130000000_password_reset` adds the `password_reset_tokens` table (R20); and
+> `20261207000000_lesson_module_objectives` adds generated objective text to lesson-plan modules.
+> The authentication additions are specified in 3.1, 3.15, 3.16 and 4.1 but not yet drawn in the ERD.
 
 How to read the diagram:
 
@@ -178,6 +180,7 @@ the frontend renders.
 | `lesson_plan_id` | `UUID` | NOT NULL, FK → `lesson_plans.id` ON DELETE CASCADE | Parent plan. |
 | `position` | `SMALLINT` | NOT NULL, CHECK `>= 1` | Order inside the plan. |
 | `title` | `VARCHAR(120)` | NOT NULL | Stage title. |
+| `objectives` | `TEXT` | NOT NULL | Learning objective text for this generated stage. |
 | `activity` | `TEXT` | NOT NULL | Activity description. |
 | `duration_minutes` | `SMALLINT` | NOT NULL, CHECK `BETWEEN 1 AND 180` | Stage length. |
 | | | UNIQUE (`lesson_plan_id`, `position`) | No two stages share a slot. |
@@ -355,8 +358,8 @@ keeping the generator's write path to a single short transaction.
 
 | Workload | Type / frequency | How the structure serves it |
 | --- | --- | --- |
-| **W1. Dashboard: "My recent lesson plans"** | Read, every login | `lesson_plans` holds only plan-level columns, so a list page reads narrow rows. The composite B-Tree (`author_id`, `created_at DESC`) returns the newest 20 plans of one teacher without a sort step (verified with `EXPLAIN`, see 6.2). |
-| **W2. Generate and save a plan** | Write, the core feature | One transaction inserts 1 row into `lesson_plans`, about 3 to 6 rows into `lesson_plan_modules` and 1 to 3 rows into `lesson_plan_objectives`. Narrow child tables keep the insert cheap. `UNIQUE (lesson_plan_id, position)` rejects duplicate stage slots if the generator retries. |
+| **W1. List a teacher's plans** | Read, every login | `lesson_plans` holds only plan-level columns, so a list page reads narrow rows. The composite B-Tree (`author_id`, `created_at DESC`) returns one teacher's plans newest first without a sort step (verified with `EXPLAIN`, see 6.2). The current API does not paginate yet. |
+| **W2. Generate and save a plan** | Write, the core feature | One transaction inserts 1 row into `lesson_plans` and 6 rows into `lesson_plan_modules`, including generated objective text. Narrow child tables keep the insert cheap. `UNIQUE (lesson_plan_id, position)` rejects duplicate stage slots if the generator retries. Curriculum links in `lesson_plan_objectives` remain a separate planned feature. |
 | **W3. Open a plan in class / render cards** | Read, very frequent | Fetching a plan by its PK, then `SELECT … FROM lesson_plan_modules WHERE lesson_plan_id = $1 ORDER BY position` uses the unique index (`lesson_plan_id`, `position`). The index already returns rows in order. |
 | **W4. Class timetable for a week** | Read, daily | `WHERE class_group_id = $1 AND scheduled_on BETWEEN $2 AND $3` is a range scan on the leading two columns of the `class_lessons` unique index. |
 | **W5. Objective picker in the generator form** | Read, every generation | `learning_objectives (subject_id, grade_level)` index matches the form's two filters exactly. |
@@ -426,7 +429,7 @@ the unique keys of child tables.
 | `learning_objectives` | `id`, (`subject_id`, `code`) | key → `grade_level`, `description` | ✓ |
 | `lesson_plans` | `id` | `id → author_id, subject_id, topic, grade_level, …` | ✓ |
 | `lesson_plan_objectives` | (`lesson_plan_id`, `objective_id`) | none besides the key | ✓ |
-| `lesson_plan_modules` | `id`, (`lesson_plan_id`, `position`) | key → `title`, `activity`, `duration_minutes` | ✓ |
+| `lesson_plan_modules` | `id`, (`lesson_plan_id`, `position`) | key → `title`, `objectives`, `activity`, `duration_minutes` | ✓ |
 | `class_lessons` | `id`, (`class_group_id`, `scheduled_on`, `lesson_plan_id`) | key → `notes`, `created_at` | ✓ |
 | `quizzes` / `flashcard_decks` | `id` | `id → author_id, lesson_plan_id, title, …` | ✓ |
 | `quiz_questions` / `question_options` / `flashcards` | `id`, (parent FK, `position`) | key → content columns | ✓ |
@@ -572,9 +575,8 @@ npm run db:seed             # loads prisma/seed.sql
   - deleting an untaught draft plan removes its modules and objective links (CASCADE) and sets
     `quizzes.lesson_plan_id` to `NULL` (SET NULL);
   - deleting a class group removes its class lessons (CASCADE).
-- `EXPLAIN` of the W1 dashboard query shows
-  `Index Scan using lesson_plans_author_id_created_at_idx` under the `Limit` node, with no Sort
-  node.
+- `EXPLAIN` of the W1 author-scoped query was checked against the initial sample database;
+  planner choices depend on table size, and the current API does not add a `LIMIT`.
 
 ### 6.2.1 Verification of the v0.3 migration (2026-11-26)
 
@@ -598,17 +600,26 @@ npm run db:seed             # loads prisma/seed.sql
   token; `204` for a valid link, after which the old password returns `401`, the new one `200`,
   and the earlier refresh cookie `401`.
 
+### 6.2.3 Lesson-module objective migration (2026-12-08)
+
+- Migration `20261208000000_lesson_module_objectives` adds the non-null `objectives` text column
+  to `lesson_plan_modules`. It uses a temporary empty-string default so existing rows remain
+  valid, then removes that default for new writes.
+- `npm run db:validate` and `npm run db:generate` pass against the updated Prisma schema. Applying
+  the migration to a configured PostgreSQL database requires `npm run db:migrate`.
+
 ### 6.3 Known limitations
 
 - The API reads and writes `users`, `refresh_tokens`, `password_reset_tokens`, `subjects` and
-  `teacher_subjects`.
-  Generated lesson plans are still not saved: `lesson_plans` and the tables below it are not
-  used by the app yet (FR-10 and later are Planned).
+  `teacher_subjects`, and saves generated lesson plans and their modules in `lesson_plans` and
+  `lesson_plan_modules`. The plan list, detail and delete API endpoints are scoped to the author.
 - Business rules 1–4 in 4.3 concern plans, quizzes and objectives and are not implemented yet.
   For rule 5, the API refuses sign-in, token refresh and authenticated requests when
   `is_active = false`; there is no deactivation endpoint yet.
-- The ERD images do not show the v0.3 additions (`refresh_tokens`, `password_reset_tokens` and
-  the session columns on `users`) yet (see Section 2).
+- The ERD PNG/PDF exports do not show the v0.3 additions (`refresh_tokens`, `password_reset_tokens`
+  and the session columns on `users`) or the lesson-module objectives column yet (see Section 2).
+  The SVG source includes the lesson-module objectives column added by migration
+  `20261208000000_lesson_module_objectives`.
 - After a password reset, access tokens already issued on other devices stay valid until they
   expire (at most 15 minutes), because access tokens are not stored; their refresh tokens are
   revoked at once.

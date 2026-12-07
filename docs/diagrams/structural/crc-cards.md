@@ -44,9 +44,9 @@ CRC (Class, Responsibilities, Collaborators) cards list what each class knows an
 
 | Class | Responsibilities | Collaborators |
 | --- | --- | --- |
-| **LessonPlanModule** | Know its position, title, activity and duration within one plan. | LessonPlan |
+| **LessonPlanModule** | Know its position, title, objectives, activity and duration within one plan. | LessonPlan |
 
-*Single responsibility:* one stage of a lesson. Status: data Implemented (`lesson_plan_modules`). In the prototype, modules exist only as in-memory card objects (Implemented in `app.jsx`).
+*Single responsibility:* one stage of a lesson. Status: data Implemented (`lesson_plan_modules`); generated modules are saved with their plan by `server/lessonPlanService.js`.
 
 ### ClassGroup
 
@@ -134,9 +134,9 @@ CRC (Class, Responsibilities, Collaborators) cards list what each class knows an
 
 | Class | Responsibilities | Collaborators |
 | --- | --- | --- |
-| **LessonPlanService** | Orchestrate the lesson-plan use cases: generate (via LessonPlanGenerator), create, update, change status, link objectives, list by author, delete. Check ownership (caller = author, or ADMIN for archive). Map domain errors to HTTP codes (400, 403, 409, 422). | LessonPlanGenerator, LessonPlanRepository, LessonPlan, AuthContext |
+| **LessonPlanService** | Orchestrate lesson-plan generation and persistence, author-scoped list/read/delete, plus planned editing, status changes and objective linking. Check ownership and return `404` for another teacher's plan. | Prisma, LessonPlan, LessonPlanModule, Subject |
 
-*Single responsibility:* application workflow for lesson plans. It holds no SQL and no state-transition rules of its own. Status: Planned (v0.3+).
+*Single responsibility:* application workflow for lesson plans. Implemented operations live in `server/lessonPlanService.js` and `server/index.js`; author-scoped routes filter by the authenticated user. Editing, status changes, objective linking and the separate repository abstraction remain Planned.
 
 ### LessonPlanGenerator
 
@@ -158,7 +158,7 @@ CRC (Class, Responsibilities, Collaborators) cards list what each class knows an
 
 | Class | Responsibilities | Collaborators |
 | --- | --- | --- |
-| **LessonPlanRepository** | Load and save LessonPlan aggregates through Prisma. Insert a plan with its modules and objective links in **one transaction**. Page plans by author (newest first, 20 per page). Translate PostgreSQL errors (`23514` CHECK, `23505` UNIQUE, `23503` FK) into domain errors. | PrismaClient, PostgreSQL |
+| **LessonPlanRepository** | Planned abstraction for loading and saving LessonPlan aggregates through Prisma. The current service uses Prisma nested writes and author-filtered queries directly; list pagination is not implemented. | PrismaClient, PostgreSQL |
 
 *Single responsibility:* persistence of lesson plans. Status: Planned (v0.3+). The schema it relies on is Implemented.
 

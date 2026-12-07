@@ -383,7 +383,7 @@
 <text class="col" x="472" y="854">updated_at</text>
 <text class="type" x="702" y="854" text-anchor="end">TIMESTAMPTZ</text>
 <line stroke="#1f3a5f" x1="420" y1="720" x2="710" y2="720"/>
-<rect class="box" x="790" y="690" width="290" height="156" rx="4"/>
+<rect class="box" x="790" y="690" width="290" height="176" rx="4"/>
 <path class="head" d="M790 720 V694 Q790 690 794 690 H1076 Q1080 690 1080 694 V720 Z"/>
 <text class="title" x="935" y="710" text-anchor="middle">lesson_plan_modules</text>
 <rect class="pkrow" x="791" y="720" width="288" height="20"/>
@@ -400,11 +400,14 @@
 <text class="col" x="842" y="794">title</text>
 <text class="type" x="1072" y="794" text-anchor="end">VARCHAR(120)</text>
 <text class="badge-ck" x="798" y="814"></text>
-<text class="col" x="842" y="814">activity</text>
+<text class="col" x="842" y="814">objectives</text>
 <text class="type" x="1072" y="814" text-anchor="end">TEXT</text>
-<text class="badge-ck" x="798" y="834">CK</text>
-<text class="col" x="842" y="834">duration_minutes</text>
-<text class="type" x="1072" y="834" text-anchor="end">SMALLINT</text>
+<text class="badge-ck" x="798" y="834"></text>
+<text class="col" x="842" y="834">activity</text>
+<text class="type" x="1072" y="834" text-anchor="end">TEXT</text>
+<text class="badge-ck" x="798" y="854">CK</text>
+<text class="col" x="842" y="854">duration_minutes</text>
+<text class="type" x="1072" y="854" text-anchor="end">SMALLINT</text>
 <line stroke="#1f3a5f" x1="790" y1="720" x2="1080" y2="720"/>
 <rect class="box" x="1160" y="690" width="290" height="156" rx="4"/>
 <path class="head" d="M1160 720 V694 Q1160 690 1164 690 H1446 Q1450 690 1450 694 V720 Z"/>

@@ -182,6 +182,7 @@ model LessonPlanModule {
   lessonPlanId    String @map("lesson_plan_id") @db.Uuid
   position        Int    @db.SmallInt
   title           String @db.VarChar(120)
+  objectives      String @db.Text
   activity        String @db.Text
   durationMinutes Int    @map("duration_minutes") @db.SmallInt
 

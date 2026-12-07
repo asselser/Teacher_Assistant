@@ -111,6 +111,8 @@ export const translations = {
       sessionExpired: 'Сессияңыздың мерзімі бітті. Қайта кіріңіз.',
       tokenExpired: 'Сессияңыздың мерзімі бітті. Қайта кіріңіз.',
       subjectUnknown: 'Бұл пән табылмады. Тізімнен басқа пән таңдаңыз.',
+      planIdInvalid: 'Сабақ жоспарының идентификаторы жарамсыз.',
+      lessonPlanNotDeletable: 'Бұл жоспарды өшіру мүмкін емес.',
       cannotReachServer: 'Teacher Assistant серверіне қосылу мүмкін болмады.',
       serverError: 'Серверде қате шықты. Қайталап көріңіз.',
       unknown: 'Белгісіз қате шықты. Қайталап көріңіз.'
@@ -230,6 +232,8 @@ export const translations = {
       sessionExpired: 'Ваша сессия истекла. Войдите снова.',
       tokenExpired: 'Ваша сессия истекла. Войдите снова.',
       subjectUnknown: 'Этот предмет не найден. Выберите другой из списка.',
+      planIdInvalid: 'Некорректный идентификатор плана урока.',
+      lessonPlanNotDeletable: 'Этот план нельзя удалить.',
       cannotReachServer: 'Не удалось подключиться к серверу Teacher Assistant.',
       serverError: 'На сервере произошла ошибка. Попробуйте ещё раз.',
       unknown: 'Произошла неизвестная ошибка. Попробуйте ещё раз.'
@@ -346,6 +350,8 @@ export const translations = {
       sessionExpired: 'Your session has expired. Sign in again.',
       tokenExpired: 'Your session has expired. Sign in again.',
       subjectUnknown: 'This subject was not found. Choose another one from the list.',
+      planIdInvalid: 'The lesson plan ID is invalid.',
+      lessonPlanNotDeletable: 'This lesson plan cannot be deleted.',
       cannotReachServer: 'Cannot reach the Teacher Assistant server.',
       serverError: 'Something went wrong on the server. Try again.',
       unknown: 'Something went wrong. Try again.'
