@@ -105,6 +105,14 @@ Build the frontend after changes:
 npm run build
 ```
 
+Run the automated unit tests:
+
+```sh
+npm test
+```
+
+The Node.js test runner covers shared validation, rate limiting, access-token logic, frontend API error handling, and translation-key parity. It does not need a database.
+
 Start both servers for interactive browser checks:
 
 ```sh
@@ -168,7 +176,7 @@ After editing:
 - Lesson plans come from fixed templates, not from an AI model; only the topic, subject, and grade change between plans.
 - Errors for malformed API requests (`invalidJson`, `notFound`, and similar) fall back to a generic translated message.
 - The API uses `users`, `refresh_tokens`, `password_reset_tokens`, `subjects` and `teacher_subjects`. Saving lesson plans (`lesson_plans` and below) is not built yet.
-- There are no automated browser tests in the current project. The Vite production build is the automated frontend verification.
+- There are no automated browser tests in the current project. The Node.js tests cover frontend API-client behavior and translation-key parity; the Vite production build checks that the frontend bundles successfully.
 
 ## 8. Extension Guidance
 

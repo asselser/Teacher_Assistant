@@ -51,6 +51,16 @@ npm run dev       # terminal 2: frontend at http://localhost:5173
 
 Create a production build with `npm run build`. See [development.md](./development.md) for the project structure and verification steps.
 
+### Testing
+
+Run the built-in Node.js test runner from the project root:
+
+```sh
+npm test
+```
+
+Verified with this change: **14 tests passed, 0 failed**. The suite covers shared input validation, the in-memory API rate limiter, access-token issue/verification, mocked frontend API requests, and matching Kazakh/Russian/English translation keys. These tests do not require a database.
+
 ### Database setup
 
 The relational design (Deliverable 2, release `v0.2.0`) targets **PostgreSQL 16** through the **Prisma** ORM. The ERD, entity tables, cardinality rules and design justification are in [docs/database-schema.md](./docs/database-schema.md).
