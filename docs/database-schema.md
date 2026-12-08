@@ -620,6 +620,14 @@ Password reset was later removed; see 6.2.5.
   index, foreign key and CHECK constraints. Applied with `npm run db:migrate`; afterwards
   `prisma migrate diff` from the database to `prisma/schema.prisma` reports no difference.
 
+### 6.2.6 Curriculum subjects as reference data (2026-12-08)
+
+- Migration `20261208140000_curriculum_subjects` inserts the ten curriculum subjects with
+  `ON CONFLICT ("code") DO NOTHING`, so production databases (where the seed is not run) offer
+  them too. Checked on a fresh scratch database: after `npm run db:migrate` the subjects have ids
+  1 to 10, and running `prisma/seed.sql` afterwards succeeds without changes to them. On an existing
+  database the migration changes nothing.
+
 ### 6.3 Known limitations
 
 - The API reads and writes `users`, `refresh_tokens`, `subjects` and
