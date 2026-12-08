@@ -53,11 +53,11 @@ running games in class.
 
 ![Teacher Assistant ERD](./erd.png)
 
-> **v0.3:** all three artefacts (`erd.svg`, `erd.png`, `erd.pdf`) are v0.3.0 and show the full
-> v0.3 schema, including the three login-throttling columns on `users`, `refresh_tokens` (R19)
-> and generated objective text in `lesson_plan_modules`. They still show `password_reset_tokens`
-> (R20), which was dropped on 2026-12-08, and not the ҚМЖ columns added the same day; the
-> exports need regenerating.
+> **v0.3.1:** all three artefacts (`erd.svg`, `erd.png`, `erd.pdf`) show the current schema: 15
+> tables, including the login-throttling columns on `users`, `refresh_tokens` (R19), the lesson
+> goal and homework on `lesson_plans`, and the ҚМЖ columns on `lesson_plan_modules`
+> (`20261208120000_lesson_plan_template_columns`). `password_reset_tokens` (R20) was dropped on
+> 2026-12-08 and is no longer drawn.
 
 How to read the diagram:
 
@@ -628,8 +628,6 @@ Password reset was later removed; see 6.2.5.
 - Business rules 1–4 in 4.3 concern plans, quizzes and objectives and are not implemented yet.
   For rule 5, the API refuses sign-in, token refresh and authenticated requests when
   `is_active = false`; there is no deactivation endpoint yet.
-- The ERD exports still show the dropped `password_reset_tokens` table and do not show the ҚМЖ
-  columns added by `20261208120000_lesson_plan_template_columns` (see Section 2).
 - Password reset (FR-23, FR-24) is not implemented; there is no table for reset links.
 - The seed's `password_hash` values are placeholders and cannot be used to sign in.
 - Presentations, worksheets, student accounts and quiz attempts are not modelled yet (see

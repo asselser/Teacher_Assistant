@@ -104,7 +104,7 @@ Fictional sample data for every table. The ten teachers, classes and dates are c
 
 ### `docs/`
 
-`database-schema.md` is the Deliverable 2 report. `erd.svg` is the diagram source, and `erd.png` and `erd.pdf` are exports of it.
+`database-schema.md` is the Deliverable 2 report. `erd.svg` is the diagram source (v0.3.1), and `erd.png` and `erd.pdf` are exports of it made with headless Chrome: open the SVG in a page sized 1810×1350 px, then take a screenshot for the PNG and print to PDF with zero margins.
 
 `specifications.md` is the software requirements specification (Deliverable 3). `diagrams/behavioral/` and `diagrams/structural/` hold the UML diagrams as Mermaid code blocks inside Markdown, which GitHub renders directly. To check that every diagram parses locally, run the Mermaid CLI on a file. It needs a Chromium-based browser and is not a project dependency:
 
@@ -187,7 +187,6 @@ After editing:
 - A custom subject typed in the planner is saved only when a lesson plan is generated; leaving the page before that keeps the previous subject. Custom subjects become rows in the shared `subjects` table.
 - The auth rate limit is kept in memory, so it resets on restart and is not shared between API processes. Behind the Vite proxy every browser has the proxy's address, so the limit is effectively global in development.
 - The API server is for local development; production hosting (HTTPS with `COOKIE_SECURE=true`, serving the built frontend, trusted proxy headers) is not set up.
-- The ERD artefacts (`erd.svg`, `erd.png`, `erd.pdf`) are v0.3.0: they include `refresh_tokens` and the login-throttling columns on `users`, but still show the dropped `password_reset_tokens` table and lack the ҚМЖ columns, so they need regenerating.
 - Lesson plans come from fixed templates, not from an AI model; only the topic, subject, and grade change between plans.
 - Errors for malformed API requests (`invalidJson`, `notFound`, and similar) fall back to a generic translated message.
 - The API uses `users`, `refresh_tokens`, `subjects`, `teacher_subjects`, `lesson_plans` and `lesson_plan_modules`. Objectives linked through `lesson_plan_objectives` and the remaining scheduling, editing and publishing workflows are not implemented yet.
