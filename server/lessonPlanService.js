@@ -8,6 +8,16 @@ const lessonPlanInclude = {
   modules: { orderBy: { position: 'asc' } }
 };
 
+export function mapGeneratedModulesToRows(generatedModules) {
+  return generatedModules.map((module, index) => ({
+    position: index + 1,
+    title: module.title,
+    objectives: module.objectives,
+    activity: module.activities,
+    durationMinutes: module.minutes
+  }));
+}
+
 export function toPublicLessonPlan(lessonPlan) {
   return {
     id: lessonPlan.id,
@@ -29,22 +39,15 @@ export function toPublicLessonPlan(lessonPlan) {
 }
 
 export async function createLessonPlan({ authorId, subject, topic, grade, modules }, database = prisma) {
+  const moduleRows = mapGeneratedModulesToRows(modules);
   const lessonPlan = await database.lessonPlan.create({
     data: {
       authorId,
       subjectId: subject.id,
       topic,
       gradeLevel: Number(grade),
-      durationMinutes: modules.reduce((total, module) => total + module.minutes, 0),
-      modules: {
-        create: modules.map((module, index) => ({
-          position: index + 1,
-          title: module.title,
-          objectives: module.objectives,
-          activity: module.activities,
-          durationMinutes: module.minutes
-        }))
-      }
+      durationMinutes: moduleRows.reduce((total, module) => total + module.durationMinutes, 0),
+      modules: { create: moduleRows }
     },
     include: lessonPlanInclude
   });

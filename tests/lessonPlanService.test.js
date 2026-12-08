@@ -4,7 +4,8 @@ import {
   createLessonPlan,
   deleteLessonPlan,
   findLessonPlan,
-  listLessonPlans
+  listLessonPlans,
+  mapGeneratedModulesToRows
 } from '../server/lessonPlanService.js';
 import { buildLessonModules } from '../shared/lessonTemplates.js';
 
@@ -33,6 +34,24 @@ function samplePlan(authorId = teacherId) {
     classLessons: []
   };
 }
+
+test('maps all six generated modules to ordered rows with numeric minutes totaling 45', () => {
+  const generatedModules = buildLessonModules({
+    subject: { id: 2, code: 'PHYS', name: 'Physics' },
+    grade: '5',
+    topic: 'Water cycle',
+    language: 'en'
+  });
+
+  const rows = mapGeneratedModulesToRows(generatedModules);
+
+  assert.equal(rows.length, 6);
+  assert.deepEqual(rows.map((module) => module.position), [1, 2, 3, 4, 5, 6]);
+  assert.ok(rows.every((module) => typeof module.durationMinutes === 'number'));
+  assert.equal(rows.reduce((total, module) => total + module.durationMinutes, 0), 45);
+  assert.equal(rows[0].objectives, generatedModules[0].objectives);
+  assert.equal(rows[0].activity, generatedModules[0].activities);
+});
 
 test('generated lesson plan and ordered modules are saved with their objectives', async () => {
   let savedData;

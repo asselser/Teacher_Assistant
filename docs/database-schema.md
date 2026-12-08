@@ -180,7 +180,7 @@ the frontend renders.
 | `lesson_plan_id` | `UUID` | NOT NULL, FK → `lesson_plans.id` ON DELETE CASCADE | Parent plan. |
 | `position` | `SMALLINT` | NOT NULL, CHECK `>= 1` | Order inside the plan. |
 | `title` | `VARCHAR(120)` | NOT NULL | Stage title. |
-| `objectives` | `TEXT` | NOT NULL | Learning objective text for this generated stage. |
+| `objectives` | `TEXT` | NULL | Learning objective text for this generated stage. |
 | `activity` | `TEXT` | NOT NULL | Activity description. |
 | `duration_minutes` | `SMALLINT` | NOT NULL, CHECK `BETWEEN 1 AND 180` | Stage length. |
 | | | UNIQUE (`lesson_plan_id`, `position`) | No two stages share a slot. |
