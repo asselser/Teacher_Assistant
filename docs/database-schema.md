@@ -53,11 +53,9 @@ running games in class.
 
 ![Teacher Assistant ERD](./erd.png)
 
-> **v0.3 note:** the SVG source (`erd.svg`) is v0.3.0 and shows the full current schema, including
-> the three login-throttling columns on `users`, `refresh_tokens` (R19) and `password_reset_tokens`
-> (R20), and generated objective text in `lesson_plan_modules`. The PNG and PDF exports have not
-> been regenerated and still show the v0.2.0 schema; open `erd.svg` in a browser or vector editor
-> for the up-to-date diagram.
+> **v0.3:** all three artefacts (`erd.svg`, `erd.png`, `erd.pdf`) are v0.3.0 and show the full
+> current schema, including the three login-throttling columns on `users`, `refresh_tokens` (R19),
+> `password_reset_tokens` (R20), and generated objective text in `lesson_plan_modules`.
 
 How to read the diagram:
 
