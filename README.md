@@ -18,7 +18,7 @@ Student: Shattyk Rahmetolla, Assel Sergazy
 | Deliverable 2: ERD, реляциялық схема және архитектуралық негіздеме (v0.2.0) | ✅ Дайын |
 | **Deliverable 3: SRS and UML (v0.3.0)**: талаптар, персоналар, use case, activity, state machine, CRC, class, sequence диаграммалары | ✅ **Дайын, осы нұсқа** |
 | Backend API (Node.js, PostgreSQL + Prisma) және JWT аутентификациясы (FR-07…FR-09) | ✅ Дайын |
-| Құпиясөзді email сілтемесі арқылы қалпына келтіру (FR-23, FR-24) | ✅ Дайын |
+| Құпиясөзді email сілтемесі арқылы қалпына келтіру (FR-23, FR-24) | ⏳ Жоспарланған (v0.3-тен алынып тасталды) |
 | ҚМЖ-ны жасау кезінде сақтау, тізімдеу, көру және өшіру (FR-10, FR-13, FR-19) | ✅ API және интерфейс дайын |
 
 **v0.3.0 нұсқасында не жасалды:**
@@ -39,7 +39,7 @@ Student: Shattyk Rahmetolla, Assel Sergazy
 
 ### Frontend development
 
-The current app has teacher accounts (sign up, sign in, password reset by email link, saved subject), a lesson-plan generator, and a Kazakh / Russian / English interface that also sets the language of the generated plan. The frontend uses React and Vite; the API is a Node.js server (22.9+) on PostgreSQL through Prisma, with JWT access tokens and rotating refresh tokens. Set up the database first (see [Database setup](#database-setup)), then from the project root:
+The current app has teacher accounts (sign up, sign in, saved subject), a lesson-plan generator, and a Kazakh / Russian / English interface that also sets the language of the generated plan. The frontend uses React and Vite; the API is a Node.js server (22.9+) on PostgreSQL through Prisma, with JWT access tokens and rotating refresh tokens. Set up the database first (see [Database setup](#database-setup)), then from the project root:
 
 ```sh
 npm install
@@ -70,7 +70,7 @@ The relational design (Deliverable 2, release `v0.2.0`) targets **PostgreSQL 16*
    docker run --name teacher-assistant-db -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=teacher_assistant -p 5432:5432 -d postgres:16
    ```
 
-2. Copy `.env.example` to `.env`, adjust `DATABASE_URL`, and set `JWT_SECRET` to at least 32 random characters. To send password reset emails for real, also fill in the optional `SMTP_*` settings (for Gmail, an App Password); without them the reset link is printed in the API console.
+2. Copy `.env.example` to `.env`, adjust `DATABASE_URL`, and set `JWT_SECRET` to at least 32 random characters.
 3. Install dependencies and apply the schema:
 
    ```sh
@@ -95,14 +95,14 @@ The API stores accounts, refresh tokens, each teacher's subjects, and generated 
 | Path | Purpose |
 | --- | --- |
 | `frontend/` | React + Vite lesson-plan generator (`app.jsx`, `apiClient.js`, `index.html`, `styles.css`, `translations.js` for Kazakh/Russian/English text) |
-| `server/` | Node.js API: routes and auth middleware (`index.js`), `authService.js`, `tokenService.js`, `lessonPlanService.js`, `passwordResetService.js`, `mailer.js`, `subjectService.js`, `rateLimiter.js` |
+| `server/` | Node.js API: routes and auth middleware (`index.js`), `authService.js`, `tokenService.js`, `lessonPlanService.js`, `subjectService.js`, `rateLimiter.js` |
 | `shared/` | Validation rules and lesson-plan templates used by both the frontend and the API |
 | `vite.config.js` | Vite root and `/api` proxy to the local API server |
 | `docs/erd.pdf`, `docs/erd.png`, `docs/erd.svg` | Crow's Foot ERD |
 | `docs/database-schema.md` | Entity tables, relationships, 3NF and indexing justification |
 | `docs/legacy/erd-v0.1.jpg` | First ERD draft, kept for the normalization write-up |
 | `prisma/schema.prisma` | Executable Prisma schema |
-| `prisma/migrations/` | SQL migrations including CHECK constraints, authentication, password reset, and lesson-module objective text |
+| `prisma/migrations/` | SQL migrations including CHECK constraints, authentication, lesson-module objective text, the ҚМЖ columns, and the removal of the password reset table |
 | `prisma/seed.sql` | Fictional sample data |
 | `docs/specifications.md` | Software requirements specification: problem/solution space, personas, FRs, NFRs, traceability |
 | `docs/diagrams/behavioral/` | Use case (`use-case.md`), activity (`activity.md`) and state machine (`state-machine.md`) diagrams |

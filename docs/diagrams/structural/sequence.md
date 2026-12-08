@@ -4,10 +4,10 @@ Sequence diagrams show the order of messages between objects for one scenario. T
 
 1. **SEQ-1: Teacher generates and saves a lesson plan** (`POST /api/lesson-plans/generate`), with validation and persistence.
 2. **SEQ-2: Teacher logs in** (`POST /api/auth/login`), with lockout.
-3. **SEQ-3: Teacher resets a forgotten password** (`POST /api/auth/password/forgot`, then `POST /api/auth/password/reset`).
+3. **SEQ-3: Teacher resets a forgotten password** (`POST /api/auth/password/forgot`, then `POST /api/auth/password/reset`). **Planned.**
 4. **SEQ-4: Teacher lists, reads and deletes owned plans** (`GET /api/lesson-plans`, `GET /api/lesson-plans/{id}`, `DELETE /api/lesson-plans/{id}`).
 
-**Status:** All four sequences describe implemented API routes. The frontend refreshes once on `401` and provides the saved-plan list, detail and confirmed-delete views. Endpoints and status codes match the SRS API table ([specifications.md §7.1](../../specifications.md#71-rest-api-surface-implemented-and-planned)) and the [activity diagram](../behavioral/activity.md).
+**Status:** SEQ-1, SEQ-2 and SEQ-4 describe implemented API routes. SEQ-3 is Planned: password reset was removed from the implementation on 2026-12-08 and the diagram shows the target design. The frontend refreshes once on `401` and provides the saved-plan list, detail and confirmed-delete views. Endpoints and status codes match the SRS API table ([specifications.md §7.1](../../specifications.md#71-rest-api-surface-implemented-and-planned)) and the [activity diagram](../behavioral/activity.md).
 
 ## SEQ-1: Teacher generates and saves a lesson plan
 
@@ -135,7 +135,7 @@ sequenceDiagram
     deactivate UI
 ```
 
-## SEQ-3: Teacher resets a forgotten password
+## SEQ-3: Teacher resets a forgotten password (Planned)
 
 ```mermaid
 sequenceDiagram
@@ -260,7 +260,7 @@ sequenceDiagram
 | `400` shared request / UUID validation | FR-02, FR-03, FR-10, FR-13 | Implemented |
 | `409` for non-draft or scheduled deletion | FR-19 | Implemented |
 | SEQ-2 `POST /api/auth/login`, `423` lockout | FR-08, NFR-S1, NFR-S5, UC-05 | Implemented (v0.3 migration `20261126000000_auth_sessions`) |
-| SEQ-3 `POST /api/auth/password/forgot` → `202`, `POST /api/auth/password/reset` → `204` / `400` | FR-23, FR-24, NFR-S1, UC-19, UC-20 | Implemented (migration `20261130000000_password_reset`) |
+| SEQ-3 `POST /api/auth/password/forgot` → `202`, `POST /api/auth/password/reset` → `204` / `400` | FR-23, FR-24, NFR-S1, UC-19, UC-20 | Planned (removed from the implementation; its table was dropped by `20261208130000_drop_password_reset_tokens`) |
 
 - Participants match the [class diagram](./class-diagram.md): `AuthMiddleware`, `AuthService` and `LessonPlanService` are the same classes. The API Gateway is the HTTP layer that hosts `AuthMiddleware`. `LessonPlanRepository` is folded into the `LessonPlanService` → PostgreSQL messages to keep the diagrams readable.
 - PostgreSQL error codes: `23514` check_violation, `23505` unique_violation, `23503` foreign_key_violation (the last one is used by delete, FR-19).

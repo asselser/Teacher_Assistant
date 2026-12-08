@@ -6,13 +6,13 @@ The frontend uses React and Vite. The API is a Node.js server (Node.js 22.9 or n
 
 1. Start PostgreSQL 16 or newer. On macOS, [Postgres.app](https://postgresapp.com/) works without configuration (tested with PostgreSQL 19); on first connection, allow the terminal in the Postgres.app permission dialog. Docker also works (see `README.md`).
 2. Create the database, for example `createdb teacher_assistant` (Postgres.app puts `createdb` in `/Applications/Postgres.app/Contents/Versions/latest/bin`).
-3. Copy `.env.example` to `.env`, set `DATABASE_URL` (with Postgres.app: `postgresql://<your macOS user>@localhost:5432/teacher_assistant?schema=public`) and set `JWT_SECRET` to at least 32 random characters. Password reset emails need the optional `SMTP_*` settings; without them the email (with the reset link) is printed in the API console, which is enough for local testing.
+3. Copy `.env.example` to `.env`, set `DATABASE_URL` (with Postgres.app: `postgresql://<your macOS user>@localhost:5432/teacher_assistant?schema=public`) and set `JWT_SECRET` to at least 32 random characters.
 4. Install dependencies, apply migrations and seed data, then start both servers:
 
 ```sh
 npm install
 npm run db:generate   # Prisma client (also needed after every schema change)
-npm run db:migrate    # applies prisma/migrations, including auth, password reset and lesson-module objectives
+npm run db:migrate    # applies prisma/migrations, including auth and the ҚМЖ lesson-plan columns
 npm run db:seed       # optional fictional sample data
 npm run dev:api       # terminal 1: API on http://127.0.0.1:3001 (reads .env)
 npm run dev           # terminal 2: frontend on http://localhost:5173
@@ -38,7 +38,7 @@ Sets `frontend/` as the Vite root and proxies `/api/*` to the local API server. 
 
 ### `shared/validation.js`
 
-Grade list, custom-subject rules, subject input (`{ id }` or `{ name }`), lesson-plan UUIDs, and registration/sign-in/password-reset/lesson-request validation used by both the frontend and the server. Validators return error codes, not text. Passwords are limited to 72 bytes because bcrypt ignores the rest.
+Grade list, custom-subject rules, subject input (`{ id }` or `{ name }`), lesson-plan UUIDs, and registration/sign-in/lesson-request validation used by both the frontend and the server. Validators return error codes, not text. Passwords are limited to 72 bytes because bcrypt ignores the rest.
 
 ### `shared/lessonTemplates.js`
 
@@ -52,8 +52,6 @@ Supported languages (`kk`, `ru`, `en`), translated names for the seed subjects k
 | `authService.js` | AuthService: register (bcrypt cost 12), login with lockout (5 failures in 15 min → `423` for 15 min), `403` for inactive users, refresh, logout. |
 | `tokenService.js` | TokenService: HS256 access JWT (15 min) signed with `JWT_SECRET`; refresh tokens (7 days) stored as SHA-256 hashes in `refresh_tokens`, rotated on every use; reusing a rotated token revokes all of the user's tokens. |
 | `lessonPlanService.js` | Creates saved plans and ordered modules, lists and reads plans for their author, and deletes eligible drafts. |
-| `passwordResetService.js` | PasswordResetService: one-time reset links (random token, SHA-256 hash in `password_reset_tokens`, 30 min, one email per minute per account, `202` for any email); setting a new password marks the link used, clears the lockout and revokes all refresh tokens. |
-| `mailer.js` | Mailer: reset email in Kazakh, Russian or English through SMTP (`nodemailer`) when `SMTP_HOST` is set, otherwise printed to the API console. The link is `APP_URL/#reset=<token>`. |
 | `subjectService.js` | Curriculum subject list, custom subjects (`CUSTOM_` codes), and the teacher's current subject (latest `teacher_subjects.assigned_at`). |
 | `rateLimiter.js` | In-memory fixed window: 100 requests per minute per client address on `/api/auth/*` (`429`). |
 | `http.js`, `prisma.js` | JSON/cookie helpers and the shared Prisma client. |
@@ -66,8 +64,6 @@ Supported languages (`kk`, `ru`, `en`), translated names for the seed subjects k
 | `POST /api/auth/login` | `200` | Public; signs in and starts a session. |
 | `POST /api/auth/refresh` | `200` | Uses the HttpOnly refresh-token cookie. |
 | `POST /api/auth/logout` | `204` | Revokes the refresh-token cookie session. |
-| `POST /api/auth/password/forgot` | `202` | Public; same response whether or not the email is registered. |
-| `POST /api/auth/password/reset` | `204` | Public; consumes a valid one-time reset token. |
 | `GET /api/me` | `200` | Bearer access token; returns the current teacher. |
 | `GET /api/subjects` | `200` | Bearer access token; lists curriculum subjects. |
 | `PUT /api/me/subject` | `200` | Bearer access token; saves the teacher's selected subject. |
@@ -88,7 +84,7 @@ Defines design tokens, typography, educational color contrast, the single lesson
 
 ### `frontend/app.jsx`
 
-Mounts the React application. `App` owns the language (shared through `LanguageContext`), restores the session with `POST /api/auth/refresh`, and shows either `AuthPage` (create account / sign in / forgot password) or `PlannerPage`. An address with `#reset=<token>` opens `AuthPage` on the new-password form (`ResetPasswordPanel`); after a successful reset the token is removed from the address and the sign-in form opens. `ForgotPasswordPanel` asks for the email and always shows the same "if registered" message. `LanguageSwitcher` in the header changes the language. `SubjectPicker` offers the subjects from `GET /api/subjects` plus "Other", which reveals a text field. The planner saves default subjects immediately, validates subject, grade, and topic, saves generated plans through the API, and rebuilds the preview when the language changes. Its **My plans** view loads, opens and confirms deletion of saved drafts. Status messages are stored as `{ key, params }` so they re-render in the current language.
+Mounts the React application. `App` owns the language (shared through `LanguageContext`), restores the session with `POST /api/auth/refresh`, and shows either `AuthPage` (create account / sign in) or `PlannerPage`. `LanguageSwitcher` in the header changes the language. `SubjectPicker` offers the subjects from `GET /api/subjects` plus "Other", which reveals a text field. The planner saves default subjects immediately, validates subject, grade, and topic, saves generated plans through the API, and rebuilds the preview when the language changes. Its **My plans** view loads, opens and confirms deletion of saved drafts. Status messages are stored as `{ key, params }` so they re-render in the current language.
 
 ### `frontend/apiClient.js`
 
@@ -159,16 +155,15 @@ npm run db:seed
 3. Submit the empty registration form and confirm every field shows an error in the current language and focus moves to the first one. Confirm there is no subject field.
 4. Create an account and confirm the planner opens with "Select subject". Pick a default subject and reload: it should stay selected. Choose "Other", type a subject, generate a plan, and reload: the custom subject should be kept.
 5. Sign out, try a wrong password, then sign in and confirm the saved subject is still selected.
-6. Sign out, press "Forgot your password?", submit an invalid email (field error) and then your email. Copy the link from the API console (or your inbox with SMTP), open it, enter two different passwords (field error), then a valid one. Confirm the sign-in form says the password was updated, the old password fails, the new one works, and opening the same link again says it is invalid.
-7. Submit with an empty topic and confirm the helpful message appears and focus returns to the topic input.
-8. Enter a topic without choosing a grade, submit, and confirm the grade error appears under the grade selector and focus moves to it.
-9. Select a grade, enter a topic, and generate the lesson plan with the button below the fields.
-10. Confirm the live status says the plan was saved, then open **My plans** and confirm the new plan appears.
-11. Open a saved plan and confirm the ҚМЖ details table, the lesson-flow table with seven stages in three phases, and the homework row appear; at 375px the flow table scrolls inside its own region.
-12. Request deletion, cancel once, then confirm deletion and verify the plan disappears.
-13. Confirm loading, empty-list and API-error feedback in **My plans**.
-14. Switch the language and confirm all navigation, status, list and confirmation text changes.
-15. Repeat the pass at wide and narrow mobile widths, and navigate with the keyboard to confirm visible focus.
+6. Submit with an empty topic and confirm the helpful message appears and focus returns to the topic input.
+7. Enter a topic without choosing a grade, submit, and confirm the grade error appears under the grade selector and focus moves to it.
+8. Select a grade, enter a topic, and generate the lesson plan with the button below the fields.
+9. Confirm the live status says the plan was saved, then open **My plans** and confirm the new plan appears.
+10. Open a saved plan and confirm the ҚМЖ details table, the lesson-flow table with seven stages in three phases, and the homework row appear; at 375px the flow table scrolls inside its own region.
+11. Request deletion, cancel once, then confirm deletion and verify the plan disappears.
+12. Confirm loading, empty-list and API-error feedback in **My plans**.
+13. Switch the language and confirm all navigation, status, list and confirmation text changes.
+14. Repeat the pass at wide and narrow mobile widths, and navigate with the keyboard to confirm visible focus.
 
 ## 6. Change Workflow
 
@@ -188,15 +183,14 @@ After editing:
 ## 7. Known Limitations
 
 - Generated plans and their modules are saved by the API in `lesson_plans` and `lesson_plan_modules`. The current generator preview is React state and clears on page refresh; saved plans can be reopened from **My plans**.
-- Password reset is implemented with one-time email links. Real email delivery requires `SMTP_*`; without it, the link is printed in the API console. Email verification and account deletion are not implemented.
-- After a password reset, access tokens already issued on other devices keep working until they expire (at most 15 minutes); their refresh tokens are revoked immediately.
+- Password reset (FR-23, FR-24) is not implemented: it was removed on 2026-12-08 and its `password_reset_tokens` table was dropped by migration `20261208130000_drop_password_reset_tokens`. Email verification and account deletion are not implemented either.
 - A custom subject typed in the planner is saved only when a lesson plan is generated; leaving the page before that keeps the previous subject. Custom subjects become rows in the shared `subjects` table.
 - The auth rate limit is kept in memory, so it resets on restart and is not shared between API processes. Behind the Vite proxy every browser has the proxy's address, so the limit is effectively global in development.
 - The API server is for local development; production hosting (HTTPS with `COOKIE_SECURE=true`, serving the built frontend, trusted proxy headers) is not set up.
-- All ERD artefacts (`erd.svg`, `erd.png`, `erd.pdf`) are v0.3.0 and include `refresh_tokens`, `password_reset_tokens`, and login-throttling columns on `users`.
+- The ERD artefacts (`erd.svg`, `erd.png`, `erd.pdf`) are v0.3.0: they include `refresh_tokens` and the login-throttling columns on `users`, but still show the dropped `password_reset_tokens` table and lack the ҚМЖ columns, so they need regenerating.
 - Lesson plans come from fixed templates, not from an AI model; only the topic, subject, and grade change between plans.
 - Errors for malformed API requests (`invalidJson`, `notFound`, and similar) fall back to a generic translated message.
-- The API uses `users`, `refresh_tokens`, `password_reset_tokens`, `subjects`, `teacher_subjects`, `lesson_plans` and `lesson_plan_modules`. Objectives linked through `lesson_plan_objectives` and the remaining scheduling, editing and publishing workflows are not implemented yet.
+- The API uses `users`, `refresh_tokens`, `subjects`, `teacher_subjects`, `lesson_plans` and `lesson_plan_modules`. Objectives linked through `lesson_plan_objectives` and the remaining scheduling, editing and publishing workflows are not implemented yet.
 - The ҚМЖ fields the system does not know (unit, present/absent counts, curriculum objective codes) are blank cells to fill in by hand after printing. Plans saved before the ҚМЖ migration show only stage titles, goals and teacher actions.
 - `npm test` currently runs 23 Node.js tests: shared validation, the in-memory rate limiter, access-token logic, lesson-plan service writes/ownership, mocked frontend API-client behavior, and translation-key parity. It does not cover HTTP route integration, a live PostgreSQL database, or browser automation. `npm run build` verifies bundling, not runtime integration.
 

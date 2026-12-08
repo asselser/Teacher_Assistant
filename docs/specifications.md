@@ -6,7 +6,7 @@
 - **Team:** Shattyk Rahmetolla, Assel Sergazy
 - **Document version:** 0.3.0 (Deliverable 3: System Analysis and UML). Supersedes the v0.2.0 specification.
 - **Current scope:** Lesson-plan generator prototype with teacher accounts (v0.3 auth) and a Kazakh / Russian / English interface
-- **Status:** Prototype. The frontend and a Node.js API on PostgreSQL (Prisma) exist. Implemented API parts: authentication (FR-07 to FR-09), password reset by email link (FR-23, FR-24), the teacher's subject, lesson-plan generation and persistence (FR-04, FR-10, FR-22), author-scoped listing and retrieval (FR-13), and deletion of eligible drafts (FR-19). Editing, publishing, objectives linking and scheduling remain planned.
+- **Status:** Prototype. The frontend and a Node.js API on PostgreSQL (Prisma) exist. Implemented API parts: authentication (FR-07 to FR-09), the teacher's subject, lesson-plan generation and persistence (FR-04, FR-10, FR-22), author-scoped listing and retrieval (FR-13), and deletion of eligible drafts (FR-19). Password reset (FR-23, FR-24), editing, publishing, objectives linking and scheduling remain planned.
 - **Primary artifact:** React web interface for generating lesson plans in three languages
 - **Related documents:** [database-schema.md](./database-schema.md) (ERD and schema), [diagrams/](./diagrams/) (UML), [../development.md](../development.md) (developer guide)
 
@@ -62,7 +62,8 @@ Teacher Assistant is a web application where a teacher picks a subject and topic
 | Capability | Requirements | Status |
 | --- | --- | --- |
 | Generate lesson-plan modules from subject + topic | FR-01 to FR-06 | **Implemented** (template content in Kazakh, Russian or English, not curriculum content) |
-| Accounts and sessions | FR-07 to FR-09, FR-23, FR-24 | **Implemented** (Node.js API, PostgreSQL through Prisma, JWT + rotating refresh tokens, password reset by email link) |
+| Accounts and sessions | FR-07 to FR-09 | **Implemented** (Node.js API, PostgreSQL through Prisma, JWT + rotating refresh tokens) |
+| Password reset by email link | FR-23, FR-24 | Planned (removed from the v0.3 implementation) |
 | Save generated plans, list/read a teacher's plans, and delete eligible drafts | FR-10, FR-13, FR-19 | **Implemented** (API and frontend) |
 | Edit, publish, archive and schedule lesson plans | FR-11, FR-12, FR-15 | Planned (v0.3+) |
 | Link plans to curriculum objectives, schedule them for classes | FR-14, FR-15 | Planned (v0.3+) |
@@ -115,8 +116,8 @@ Priority uses MoSCoW: **M**ust, **S**hould, **C**ould, **W**on't (this release).
 | FR-07 | The system shall register a new account from a unique email, first name, last name and a password of at least 8 characters, assigning role `TEACHER`. | M | **Implemented** | `POST /api/auth/register` returns `201`. A duplicate email returns `409`. The stored `password_hash` is bcrypt (cost ≥ 12), and no plain password is stored. Passwords longer than 72 bytes (bcrypt's input limit) are rejected with `400`. |
 | FR-08 | The system shall authenticate an active user by email and password and issue a 15-minute access token and a 7-day refresh token. | M | **Implemented** | `POST /api/auth/login` returns `200` with both tokens: the access token in the JSON body and the refresh token in an HttpOnly, `SameSite=Strict` cookie scoped to `/api/auth` (so page scripts cannot read it). Wrong credentials return `401`. A user with `is_active = false` gets `403`. After 5 failures in 15 minutes the account is locked and `423` is returned (NFR-S5). |
 | FR-09 | The system shall end a session on logout and require re-authentication when the refresh token has expired or been revoked. | M | **Implemented** | `POST /api/auth/logout` returns `204` and revokes the refresh token. `POST /api/auth/refresh` with a revoked or 7-day-old token returns `401`, and the UI shows the login form. |
-| FR-23 | The system shall email a one-time password reset link, valid for 30 minutes, to a registered active account on request, without revealing whether the email is registered. | S | **Implemented** | The sign-in form has a "Forgot your password?" link to a form with one email field. `POST /api/auth/password/forgot` with `{ email, language }` returns `202` for registered and unknown emails alike (an invalid email format returns `400`). For an active account, a random 32-byte token is created, only its SHA-256 hash is stored in `password_reset_tokens`, older unused links of that user stop working, and an email in the selected language contains `<APP_URL>/#reset=<token>`. A second request within 60 seconds sends no new email. Without `SMTP_HOST` the email is printed in the API console instead of being sent. |
-| FR-24 | The system shall let the holder of a valid reset link set a new password, then end all of that account's sessions. | S | **Implemented** | Opening the link shows a form with the new password and its repetition (same rules as FR-07; a mismatch gives a field-level error before any request). `POST /api/auth/password/reset` with `{ token, password, confirmPassword }` returns `204`, stores the new bcrypt hash, clears the login lockout, marks the link used and revokes every refresh token of the user. An unknown, used or expired link returns `400` (`resetLinkInvalid`), and the UI offers to request a new one. After success the UI shows the sign-in form with "Your password has been updated." The old password then returns `401`. |
+| FR-23 | The system shall email a one-time password reset link, valid for 30 minutes, to a registered active account on request, without revealing whether the email is registered. | S | Planned | The sign-in form has a "Forgot your password?" link to a form with one email field. `POST /api/auth/password/forgot` with `{ email, language }` returns `202` for registered and unknown emails alike (an invalid email format returns `400`). For an active account, a random 32-byte token is created, only its SHA-256 hash is stored in a reset-token table (a new migration is needed), older unused links of that user stop working, and an email in the selected language contains `<APP_URL>/#reset=<token>`. A second request within 60 seconds sends no new email. Without `SMTP_HOST` the email is printed in the API console instead of being sent. |
+| FR-24 | The system shall let the holder of a valid reset link set a new password, then end all of that account's sessions. | S | Planned | Opening the link shows a form with the new password and its repetition (same rules as FR-07; a mismatch gives a field-level error before any request). `POST /api/auth/password/reset` with `{ token, password, confirmPassword }` returns `204`, stores the new bcrypt hash, clears the login lockout, marks the link used and revokes every refresh token of the user. An unknown, used or expired link returns `400` (`resetLinkInvalid`), and the UI offers to request a new one. After success the UI shows the sign-in form with "Your password has been updated." The old password then returns `401`. |
 | FR-10 | The system shall save a generated lesson plan for the authenticated teacher as a `DRAFT` with at least one module. | M | **Implemented** | `POST /api/lesson-plans/generate` returns `200` with the generated modules and saved plan. A nested Prisma create writes `lesson_plans` (status `DRAFT`) and ordered `lesson_plan_modules` together; each module stores its phase, thinking level, goal, teacher and student actions, assessment and resources, and the plan stores its lesson goal and homework. Invalid topic, subject, grade or language returns `400` with `{ error, fieldErrors }`. |
 | FR-11 | The system shall let the author edit the topic, grade, duration and modules of a `DRAFT` lesson plan. | S | Planned (v0.3+) | `PATCH /api/lesson-plans/{id}` returns `200` and updates `updated_at`. Editing a `PUBLISHED` or `ARCHIVED` plan returns `409`, and a non-author gets `403`. |
 | FR-12 | The system shall change a lesson plan's status only along the transitions of the LessonPlan state machine (publish, unpublish, archive, restore). | S | Planned (v0.3+) | `POST /api/lesson-plans/{id}/publish` succeeds only when the plan has ≥ 1 module and ≥ 1 objective. `/unpublish` and `/restore` require 0 `class_lessons`. Any other transition returns `409`. The stored status is always one of `DRAFT`, `PUBLISHED` or `ARCHIVED` (`lesson_plans_status_chk`). |
@@ -131,7 +132,7 @@ Priority uses MoSCoW: **M**ust, **S**hould, **C**ould, **W**on't (this release).
 
 **Won't (this release):** presentation builder, worksheet generator, student accounts and quiz attempts, review comments (see 3.3).
 
-**Schema note:** FR-07 to FR-09 use the v0.3 migration `20261126000000_auth_sessions`: a `refresh_tokens` table plus `failed_login_attempts`, `last_failed_login_at` and `locked_until` on `users` (see [database-schema.md](./database-schema.md), 3.1 and 3.15). FR-23 and FR-24 use the migration `20261130000000_password_reset`, which adds the `password_reset_tokens` table (3.16). All other FRs map onto existing tables (see Section 8).
+**Schema note:** FR-07 to FR-09 use the v0.3 migration `20261126000000_auth_sessions`: a `refresh_tokens` table plus `failed_login_attempts`, `last_failed_login_at` and `locked_until` on `users` (see [database-schema.md](./database-schema.md), 3.1 and 3.15). FR-23 and FR-24 have no table: `password_reset_tokens` was added by `20261130000000_password_reset` and dropped by `20261208130000_drop_password_reset_tokens` when the feature was removed, so implementing them again needs a new migration. All other FRs map onto existing tables (see Section 8).
 
 ### 5.1 Data Model Requirements (Deliverable 2)
 
@@ -174,7 +175,7 @@ Priority uses MoSCoW: **M**ust, **S**hould, **C**ould, **W**on't (this release).
 ## 7. Core Workflow (current prototype)
 
 1. The user opens the app and can switch the language (Қазақ тілі, Русский язык, English) at any time.
-2. A signed-out teacher sees only the account page and registers (first name, last name, email, password) or signs in. A teacher who forgot the password asks for a reset link by email and sets a new password from that link.
+2. A signed-out teacher sees only the account page and registers (first name, last name, email, password) or signs in.
 3. After sign-in, the planner page opens. The teacher picks a subject (a default one, or "Other" with free text), a grade (1–11) and a topic. A default subject is saved to the account as soon as it is chosen.
 4. The teacher submits the form and sees loading feedback.
 5. The API validates the request, generates seven ҚМЖ stages, and saves the `DRAFT` plan, modules and teacher-subject assignment in one transaction.
@@ -192,8 +193,8 @@ These endpoints are used consistently by the activity diagram, the sequence diag
 | `POST /api/auth/login` | FR-08 | `200` | **Implemented** |
 | `POST /api/auth/refresh` | FR-09 | `200` | **Implemented** |
 | `POST /api/auth/logout` | FR-09 | `204` | **Implemented** |
-| `POST /api/auth/password/forgot` | FR-23 | `202` | **Implemented** |
-| `POST /api/auth/password/reset` | FR-24 | `204` | **Implemented** |
+| `POST /api/auth/password/forgot` | FR-23 | `202` | Planned |
+| `POST /api/auth/password/reset` | FR-24 | `204` | Planned |
 | `POST /api/lesson-plans/generate` | FR-04, FR-10, FR-22 | `200` | **Implemented** (generates and saves a draft) |
 | `GET /api/lesson-plans` | FR-13 | `200` | **Implemented** (caller-owned plans, newest first) |
 | `GET /api/lesson-plans/{id}` | FR-13 | `200`, `400`, `404` | **Implemented** (author-scoped) |
@@ -246,8 +247,8 @@ UC IDs refer to [diagrams/behavioral/use-case.md](./diagrams/behavioral/use-case
 | FR-20 | UC-18 | UC, CD | `quizzes`, `quiz_questions`, `question_options` (read only) | Planned (v0.4+) |
 | FR-21 | not modelled yet | not modelled yet | none (browser `localStorage`) | Implemented |
 | FR-22 | not modelled yet | not modelled yet | none (generated per request) | Implemented |
-| FR-23 | UC-19 | UC, SM-S, SEQ-3, CRC | `users`, `password_reset_tokens` | Implemented |
-| FR-24 | UC-20 | UC, SM-S, SEQ-3, CRC | `users`, `password_reset_tokens`, `refresh_tokens` | Implemented |
+| FR-23 | UC-19 | UC, SM-S, SEQ-3, CRC | `users` (reset-token table not created yet) | Planned |
+| FR-24 | UC-20 | UC, SM-S, SEQ-3, CRC | `users`, `refresh_tokens` (reset-token table not created yet) | Planned |
 
 ---
 
@@ -256,10 +257,10 @@ UC IDs refer to [diagrams/behavioral/use-case.md](./diagrams/behavioral/use-case
 - The frontend tracks the language, signed-in teacher, subject, grade, topic, field errors, generated modules, saved-plan view state, loading state and status feedback in React state. Status messages are stored as keys so they re-render in a newly chosen language.
 - Module text comes from fixed templates in three languages (`shared/lessonTemplates.js`). It is a structured starting point, not verified curriculum content or AI-generated lesson plans.
 - The generated preview is held in React state and resets on page refresh. Generated plans and their modules are saved in PostgreSQL; the **My plans** view lists, retrieves and deletes eligible drafts through author-scoped API routes.
-- The API (`server/`) uses Prisma with the schema in `prisma/schema.prisma`. It reads and writes `users`, `refresh_tokens`, `password_reset_tokens`, `subjects`, `teacher_subjects`, `lesson_plans` and `lesson_plan_modules`; other planned tables are not used yet.
+- The API (`server/`) uses Prisma with the schema in `prisma/schema.prisma`. It reads and writes `users`, `refresh_tokens`, `subjects`, `teacher_subjects`, `lesson_plans` and `lesson_plan_modules`; other planned tables are not used yet.
 - The subject list comes from the `subjects` table (the 10 seed subjects), with names translated by `subjects.code` in `shared/lessonTemplates.js`. A subject typed under "Other" is stored as a new `subjects` row with a `CUSTOM_` code and linked through `teacher_subjects`.
-- Password reset works through an emailed link (FR-23, FR-24). Real sending needs the `SMTP_*` settings in `.env`; without them the email, including the link, is printed in the API console. There is no email verification or account deletion yet. The auth rate limit is kept in memory per API process, and behind the Vite proxy every browser shares the proxy's address.
-- The persistent data model is specified in [database-schema.md](./database-schema.md) and implemented in `prisma/schema.prisma` for PostgreSQL 16. It has 16 tables (14 from v0.2.0 plus `refresh_tokens` and `password_reset_tokens` from v0.3) covering users, sessions, subjects, class groups, curriculum objectives, lesson plans and their modules, scheduled class lessons, quizzes and flashcard decks. `prisma/seed.sql` loads fictional sample data; its password hashes are placeholders, so seed users cannot sign in.
+- Password reset (FR-23, FR-24) is not implemented: a teacher who forgets the password cannot recover the account. There is no email verification or account deletion yet. The auth rate limit is kept in memory per API process, and behind the Vite proxy every browser shares the proxy's address.
+- The persistent data model is specified in [database-schema.md](./database-schema.md) and implemented in `prisma/schema.prisma` for PostgreSQL 16. It has 15 tables (14 from v0.2.0 plus `refresh_tokens` from v0.3) covering users, sessions, subjects, class groups, curriculum objectives, lesson plans and their modules, scheduled class lessons, quizzes and flashcard decks. `prisma/seed.sql` loads fictional sample data; its password hashes are placeholders, so seed users cannot sign in.
 
 ---
 
@@ -279,7 +280,6 @@ Prototype (Implemented scope):
 - [ ] A saved plan opens with its saved modules; deleting requires confirmation, and cancel leaves it unchanged.
 - [ ] Saved-plan navigation, loading, empty, error and delete-confirmation text are translated in all three languages.
 - [ ] Sign-in, refresh, logout, lockout (`423` on the 6th attempt) and `403` for inactive users behave as in FR-07 to FR-09 and NFR-S5.
-- [ ] "Forgot your password?" sends a reset link (printed in the API console without SMTP); the link sets a new password once, signs out every session, and a used or expired link is rejected (FR-23, FR-24).
 - [ ] Generated modules show all required fields.
 - [ ] Request failure clears modules and displays an accessible error status.
 - [ ] The page has no horizontal overflow at 1280px and 375px viewport widths.

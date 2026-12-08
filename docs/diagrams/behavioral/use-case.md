@@ -94,7 +94,7 @@ flowchart TB
         UC20(["UC-20 Set New Password"])
         UC16(["UC-16 Review Published Plans"])
     end
-    Mail["✉️ Email service (SMTP)<br/>(API console without SMTP)"]
+    Mail["✉️ Email service (SMTP)<br/>(planned)"]
 
     Teacher --- UC04
     Teacher --- UC05
@@ -114,8 +114,8 @@ flowchart TB
     classDef implemented fill:#dcfce7,stroke:#15803d,stroke-width:2px,color:#14532d
     classDef planned fill:#ffffff,stroke:#64748b,stroke-width:1.5px,stroke-dasharray:6 4,color:#1e293b
     classDef actor fill:#e0e7ff,stroke:#3730a3,color:#1e1b4b
-    class UC04,UC05,UC06,UC19,UC20 implemented
-    class UC16 planned
+    class UC04,UC05,UC06 implemented
+    class UC16,UC19,UC20 planned
     class Teacher,Admin,Mail actor
 ```
 
@@ -385,7 +385,9 @@ flowchart TB
 | Includes / Extends | none |
 | Related FRs | FR-20 |
 
-### UC-19 Request Password Reset: Implemented
+### UC-19 Request Password Reset: Planned
+
+The feature was implemented on 2026-11-30 and removed on 2026-12-08; the flow below is the target behaviour for a future version.
 
 | Field | Value |
 | --- | --- |
@@ -398,7 +400,7 @@ flowchart TB
 | Includes / Extends | Extended by UC-20 |
 | Related FRs | FR-23 |
 
-### UC-20 Set New Password: Implemented
+### UC-20 Set New Password: Planned
 
 | Field | Value |
 | --- | --- |
@@ -432,7 +434,7 @@ flowchart TB
 | UC-16 | FR-18 | Planned (v0.3+) | [state-machine](./state-machine.md) |
 | UC-17 | FR-19 | Implemented | [state-machine](./state-machine.md) |
 | UC-18 | FR-20 | Planned (v0.4+) | [class-diagram](../structural/class-diagram.md) |
-| UC-19 | FR-23 | Implemented | [state-machine](./state-machine.md) (session), [sequence](../structural/sequence.md) (password reset) |
-| UC-20 | FR-24 | Implemented | [state-machine](./state-machine.md) (session), [sequence](../structural/sequence.md) (password reset) |
+| UC-19 | FR-23 | Planned | [state-machine](./state-machine.md) (session), [sequence](../structural/sequence.md) (password reset) |
+| UC-20 | FR-24 | Planned | [state-machine](./state-machine.md) (session), [sequence](../structural/sequence.md) (password reset) |
 
 Coverage check: FR-01 to FR-20, FR-23 and FR-24 each appear in at least one use case, and all 20 use cases appear in the SRS traceability matrix (specifications.md §8).

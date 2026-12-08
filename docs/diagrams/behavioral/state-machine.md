@@ -62,11 +62,11 @@ stateDiagram-v2
     Refreshing --> Authenticated : S8 refreshOk [refresh valid && age < 7 d] / rotate tokens
     Refreshing --> LoggedOut : S9 refreshFailed [expired OR revoked] / clear tokens
     Authenticated --> LoggedOut : S10 logout / POST /api/auth/logout
-    Anonymous --> Anonymous : S11 requestReset [email valid] / POST /api/auth/password/forgot
-    Anonymous --> SettingPassword : S12 openResetLink [#reset=token]
-    Locked --> SettingPassword : S12 openResetLink [#reset=token]
-    SettingPassword --> Anonymous : S13 resetOk [link unused && age < 30 min] / POST /api/auth/password/reset, revoke all refresh tokens
-    SettingPassword --> SettingPassword : S14 resetRejected [link unknown, used or expired] / 400
+    Anonymous --> Anonymous : S11 requestReset (planned) [email valid] / POST /api/auth/password/forgot
+    Anonymous --> SettingPassword : S12 openResetLink (planned) [#reset=token]
+    Locked --> SettingPassword : S12 openResetLink (planned) [#reset=token]
+    SettingPassword --> Anonymous : S13 resetOk (planned) [link unused && age < 30 min] / POST /api/auth/password/reset, revoke all refresh tokens
+    SettingPassword --> SettingPassword : S14 resetRejected (planned) [link unknown, used or expired] / 400
     LoggedOut --> [*]
 ```
 
@@ -100,9 +100,9 @@ stateDiagram-v2
 | Refreshing | Refresh request in flight | Original action shows its loading text |
 | Locked | 5 failed logins within 15 min | "Too many attempts. Try again in 15 minutes." |
 | LoggedOut | Tokens cleared or revoked | Login form with the reason in the live region |
-| SettingPassword | Page opened from a reset link | New password and its repetition |
+| SettingPassword (planned) | Page opened from a reset link | New password and its repetition |
 
-S13 also affects the account's other devices: their refresh tokens are revoked, so they reach LoggedOut through S7 → S9 once their current access token (at most 15 minutes old) expires.
+Transitions S11 to S14 and the SettingPassword state belong to password reset (FR-23, FR-24), which is Planned: the feature was removed from the implementation on 2026-12-08. When implemented, S13 also affects the account's other devices: their refresh tokens are revoked, so they reach LoggedOut through S7 → S9 once their current access token (at most 15 minutes old) expires.
 
 ## Notes / Traceability
 
@@ -115,7 +115,8 @@ S13 also affects the account's other devices: their refresh tokens are revoked, 
 | T9 author and `class_lessons = 0` delete guard | FR-19 | `lesson_plans.author_id` filter + `ON DELETE RESTRICT` | Implemented |
 | T7 archive by ADMIN | FR-18 | `users.role` + `users_role_chk` | Planned (v0.3+) |
 | T9 delete actions | FR-19 | CASCADE on modules and objectives, SET NULL on `quizzes.lesson_plan_id` and `flashcard_decks.lesson_plan_id` | Implemented (API author check and draft guard; FK protects scheduled plans) |
-| Session machine | FR-07, FR-08, FR-09, FR-23, FR-24, NFR-S2, NFR-S5 | `users.is_active`, `users.failed_login_attempts`, `users.last_failed_login_at`, `users.locked_until`, `refresh_tokens` (v0.3 migration `20261126000000_auth_sessions`), `password_reset_tokens` (migration `20261130000000_password_reset`) | Implemented. The refresh token is kept in an HttpOnly cookie and the access token in page memory. |
+| Session machine | FR-07, FR-08, FR-09, NFR-S2, NFR-S5 | `users.is_active`, `users.failed_login_attempts`, `users.last_failed_login_at`, `users.locked_until`, `refresh_tokens` (v0.3 migration `20261126000000_auth_sessions`) | Implemented (S1 to S10). The refresh token is kept in an HttpOnly cookie and the access token in page memory. |
+| S11 to S14, SettingPassword | FR-23, FR-24 | a reset-token table (dropped by `20261208130000_drop_password_reset_tokens`; needs a new migration) | Planned |
 
 - Event names map one-to-one to the endpoints in specifications.md §7.1 and to the methods `publish()`, `unpublish()`, `archive()`, `restore()` and `canPublish()` on `LessonPlan` in the [class diagram](../structural/class-diagram.md).
 - Related use cases: UC-07, UC-08, UC-09, UC-11, UC-12, UC-16, UC-17 (lesson plan) and UC-04, UC-05, UC-06, UC-19, UC-20 (session).

@@ -118,9 +118,9 @@ CRC (Class, Responsibilities, Collaborators) cards list what each class knows an
 
 | Class | Responsibilities | Collaborators |
 | --- | --- | --- |
-| **PasswordResetService** | Create a one-time reset link (random token, SHA-256 hash stored, valid 30 min) for an active account and spend older unused links. Answer the same way for unknown emails. Limit to one email per minute per account. With a valid link, store the new bcrypt hash, clear the lockout, mark the link used and revoke all refresh tokens in one transaction. | PasswordResetTokenStore (`password_reset_tokens`), UserRepository, PasswordHasher, Mailer |
+| **PasswordResetService** | Create a one-time reset link (random token, SHA-256 hash stored, valid 30 min) for an active account and spend older unused links. Answer the same way for unknown emails. Limit to one email per minute per account. With a valid link, store the new bcrypt hash, clear the lockout, mark the link used and revoke all refresh tokens in one transaction. | PasswordResetTokenStore (planned reset-token table), UserRepository, PasswordHasher, Mailer |
 
-*Single responsibility:* recovering account access. *Split:* it is kept out of **AuthService** because reset links change for different reasons (email delivery, link lifetime) than sign-in policy. Status: **Implemented** (`server/passwordResetService.js`).
+*Single responsibility:* recovering account access. *Split:* it is kept out of **AuthService** because reset links change for different reasons (email delivery, link lifetime) than sign-in policy. Status: Planned (removed from the implementation on 2026-12-08).
 
 ### Mailer
 
@@ -128,7 +128,7 @@ CRC (Class, Responsibilities, Collaborators) cards list what each class knows an
 | --- | --- | --- |
 | **Mailer** | Compose the reset email in Kazakh, Russian or English and send it through SMTP; print it to the API console when SMTP is not configured. | SMTP server (`nodemailer`) |
 
-*Single responsibility:* email delivery. Status: **Implemented** (`server/mailer.js`).
+*Single responsibility:* email delivery. Status: Planned (removed together with password reset).
 
 ### LessonPlanService
 
