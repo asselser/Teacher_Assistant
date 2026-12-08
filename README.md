@@ -58,7 +58,7 @@ Run the built-in Node.js test runner from the project root:
 npm test
 ```
 
-Latest test run: **23 tests passed, 0 failed**. The suite covers shared input validation, lesson-plan ID validation and ownership-scoped plan operations, the in-memory API rate limiter, access-token issue/verification, mocked frontend API requests, and matching Kazakh/Russian/English translation keys. These unit tests do not require a database.
+Latest test run: **32 tests passed, 0 failed**. The suite covers shared input validation, the ҚМЖ template, lesson-plan ID validation and ownership-scoped plan operations, the in-memory API rate limiter, access-token issue/verification, HTTP route behaviour of the real API server (401 without a token, 400 field errors, 415/400 for bad bodies, 404 for unknown routes), mocked frontend API requests, and matching Kazakh/Russian/English translation keys. None of the tests needs a database.
 
 ### Database setup
 
@@ -86,8 +86,9 @@ The API stores accounts, refresh tokens, each teacher's subjects, and generated 
 
 - The authentication rate limiter is in memory: it resets when the API restarts and is not shared across API processes. Behind the Vite proxy, development requests share the proxy's client address.
 - Lesson plans use fixed templates, not an AI model; generated content is not verified against curriculum standards.
-- The production deployment targets Render (`render.yaml`). The API binds to `0.0.0.0` only when Render sets the `PORT` variable; locally it stays on `127.0.0.1`.
-- `npm test` runs 23 Node.js unit tests for shared validation, rate limiting, access-token logic, lesson-plan service ownership, mocked API-client behavior, and translation-key parity. It does not include automated browser tests, route-level integration tests, or live PostgreSQL integration tests. `npm run build` checks the Vite production bundle.
+- The production deployment targets Render (`render.yaml`). The API binds to `0.0.0.0` only when Render sets the `PORT` variable; locally it stays on `127.0.0.1`. On Render every request arrives through Render's proxy, so the in-memory sign-in rate limit is shared by all users.
+- How AI assistants were used, and how their output was checked and corrected, is recorded in [docs/ai-usage.md](./docs/ai-usage.md).
+- `npm test` runs 32 Node.js tests: unit tests plus HTTP route tests that answer before the database is queried. It does not include automated browser tests or live PostgreSQL integration tests. `npm run build` checks the Vite production bundle.
 - The generated preview is held in browser memory and clears on refresh; reopen its persisted copy from **My plans**.
 
 ### Repository map
@@ -105,6 +106,8 @@ The API stores accounts, refresh tokens, each teacher's subjects, and generated 
 | `prisma/migrations/` | SQL migrations including CHECK constraints, authentication, lesson-module objective text, the ҚМЖ columns, and the removal of the password reset table |
 | `prisma/seed.sql` | Fictional sample data |
 | `docs/specifications.md` | Software requirements specification: problem/solution space, personas, FRs, NFRs, traceability |
+| `docs/ai-usage.md` | How AI assistants were used, how their output was checked, and the errors that were corrected |
+| `tests/` | `node --test` suites: shared validation, ҚМЖ template and lesson-plan service, rate limiter, tokens, HTTP routes (`apiRoutes.test.js`), API client and translations |
 | `docs/diagrams/behavioral/` | Use case (`use-case.md`), activity (`activity.md`) and state machine (`state-machine.md`) diagrams |
 | `docs/diagrams/structural/` | CRC cards (`crc-cards.md`), class diagram (`class-diagram.md`) and sequence diagrams (`sequence.md`) |
 | `development.md` | Developer guide |
