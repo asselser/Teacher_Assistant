@@ -159,7 +159,7 @@ A short-term lesson plan (ҚМЖ), produced by the lesson-plan generator.
 | `duration_minutes` | `SMALLINT` | NOT NULL, default `45`, CHECK `BETWEEN 10 AND 180` | Planned lesson length. |
 | `lesson_goal` | `TEXT` | NULL | "Сабақтың мақсаты" row of the ҚМЖ header, in the generation language. NULL for plans saved before 2026-12-08. |
 | `homework` | `TEXT` | NULL | "Үй тапсырмасы" row of the ҚМЖ. NULL for plans saved before 2026-12-08. |
-| `curriculum_objectives` | `VARCHAR(300)` | NULL, CHECK `lesson_plans_curriculum_objectives_not_blank_chk` (`IS NULL OR btrim(...) <> ''`) | "Оқу бағдарламасына сәйкес оқыту мақсаттары" typed by the teacher (required by the API, 1–300 characters). NULL only for plans saved before 2026-12-08. |
+| `curriculum_objectives` | `VARCHAR(300)` | NULL, CHECK `lesson_plans_curriculum_objectives_not_blank_chk` (`IS NULL OR btrim(...) <> ''`) | "Оқу бағдарламасына сәйкес оқыту мақсаттары" generated from the ҚМЖ template (subject, grade, topic) when the plan is created; never typed by the teacher. NULL only for plans saved before 2026-12-08. |
 | `status` | `VARCHAR(12)` | NOT NULL, default `'DRAFT'`, CHECK `IN ('DRAFT','PUBLISHED','ARCHIVED')` | Lifecycle state. |
 | `created_at` | `TIMESTAMPTZ(6)` | NOT NULL, default `now()` | Creation time (dashboard sort key). |
 | `updated_at` | `TIMESTAMPTZ(6)` | NOT NULL | Last edit. |
@@ -635,6 +635,8 @@ Password reset was later removed; see 6.2.5.
 - Migration `20261208150000_lesson_plan_curriculum_objectives` adds `curriculum_objectives
   VARCHAR(300)` and `lesson_plans_curriculum_objectives_not_blank_chk` to `lesson_plans`. Applied
   with `npm run db:migrate`; `prisma migrate diff` reports no difference afterwards.
+- The value is written by `POST /api/lesson-plans/generate` from `buildLessonPlan()` in
+  `shared/lessonTemplates.js`; the planner form has no field for it.
 
 ### 6.3 Known limitations
 

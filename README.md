@@ -58,7 +58,7 @@ Run the built-in Node.js test runner from the project root:
 npm test
 ```
 
-Latest test run: **33 tests passed, 0 failed**. The suite covers shared input validation, the ҚМЖ template, lesson-plan ID validation and ownership-scoped plan operations, the in-memory API rate limiter, access-token issue/verification, HTTP route behaviour of the real API server (401 without a token, 400 field errors, 415/400 for bad bodies, 404 for unknown routes), mocked frontend API requests, and matching Kazakh/Russian/English translation keys. None of the tests needs a database.
+Latest test run: **32 tests passed, 0 failed**. The suite covers shared input validation, the ҚМЖ template, lesson-plan ID validation and ownership-scoped plan operations, the in-memory API rate limiter, access-token issue/verification, HTTP route behaviour of the real API server (401 without a token, 400 field errors, 415/400 for bad bodies, 404 for unknown routes), mocked frontend API requests, and matching Kazakh/Russian/English translation keys. None of the tests needs a database.
 
 ### Database setup
 
@@ -88,7 +88,7 @@ The API stores accounts, refresh tokens, each teacher's subjects, and generated 
 - Lesson plans use fixed templates, not an AI model; generated content is not verified against curriculum standards.
 - The production deployment targets Render (`render.yaml`). The API binds to `0.0.0.0` only when Render sets the `PORT` variable; locally it stays on `127.0.0.1`. On Render every request arrives through Render's proxy, so the in-memory sign-in rate limit is shared by all users.
 - How AI assistants were used, and how their output was checked and corrected, is recorded in [docs/ai-usage.md](./docs/ai-usage.md).
-- `npm test` runs 33 Node.js tests: unit tests plus HTTP route tests that answer before the database is queried. It does not include automated browser tests or live PostgreSQL integration tests. `npm run build` checks the Vite production bundle.
+- `npm test` runs 32 Node.js tests: unit tests plus HTTP route tests that answer before the database is queried. It does not include automated browser tests or live PostgreSQL integration tests. `npm run build` checks the Vite production bundle.
 - The generated preview is held in browser memory and clears on refresh; reopen its persisted copy from **My plans**.
 
 ### Repository map
