@@ -103,6 +103,8 @@ classDiagram
         -String topic
         -int gradeLevel
         -int durationMinutes
+        -String lessonGoal
+        -String homework
         -LessonPlanStatus status
         -DateTime createdAt
         -DateTime updatedAt
@@ -124,8 +126,13 @@ classDiagram
         -UUID lessonPlanId
         -int position
         -String title
+        -String phase
+        -String thinkingLevel
         -String objectives
         -String activity
+        -String studentActivity
+        -String assessment
+        -String resources
         -int durationMinutes
     }
     class ClassLesson {

@@ -154,6 +154,8 @@ A short-term lesson plan (ҚМЖ), produced by the lesson-plan generator.
 | `topic` | `VARCHAR(80)` | NOT NULL, CHECK `btrim(topic) <> ''` | Lesson topic. The 80-char limit matches the frontend rule FR-03. |
 | `grade_level` | `SMALLINT` | NOT NULL, CHECK `BETWEEN 0 AND 12` | Grade the plan is written for. |
 | `duration_minutes` | `SMALLINT` | NOT NULL, default `45`, CHECK `BETWEEN 10 AND 180` | Planned lesson length. |
+| `lesson_goal` | `TEXT` | NULL | "Сабақтың мақсаты" row of the ҚМЖ header, in the generation language. NULL for plans saved before 2026-12-08. |
+| `homework` | `TEXT` | NULL | "Үй тапсырмасы" row of the ҚМЖ. NULL for plans saved before 2026-12-08. |
 | `status` | `VARCHAR(12)` | NOT NULL, default `'DRAFT'`, CHECK `IN ('DRAFT','PUBLISHED','ARCHIVED')` | Lifecycle state. |
 | `created_at` | `TIMESTAMPTZ(6)` | NOT NULL, default `now()` | Creation time (dashboard sort key). |
 | `updated_at` | `TIMESTAMPTZ(6)` | NOT NULL | Last edit. |
@@ -167,8 +169,8 @@ A short-term lesson plan (ҚМЖ), produced by the lesson-plan generator.
 
 ### 3.8 `lesson_plan_modules`
 
-Ordered stages of a lesson plan (starter, main activity, reflection, …). These are the cards
-the frontend renders.
+Ordered stages of a lesson plan. Each row is one row of the ҚМЖ "Сабақтың барысы" table:
+stage and time, teacher actions, student actions, assessment and resources.
 
 | Column | SQL type | Constraints | Description |
 | --- | --- | --- | --- |
@@ -176,8 +178,13 @@ the frontend renders.
 | `lesson_plan_id` | `UUID` | NOT NULL, FK → `lesson_plans.id` ON DELETE CASCADE | Parent plan. |
 | `position` | `SMALLINT` | NOT NULL, CHECK `>= 1` | Order inside the plan. |
 | `title` | `VARCHAR(120)` | NOT NULL | Stage title. |
+| `phase` | `VARCHAR(6)` | NULL, CHECK `IN ('START','MIDDLE','END')` (`lesson_plan_modules_phase_chk`) | Lesson part: beginning, middle or end. NULL for older plans. |
+| `thinking_level` | `VARCHAR(30)` | NULL | Bloom level of the stage (e.g. Білу, Түсіну, Қолдану). |
 | `objectives` | `TEXT` | NULL | Learning objective text for this generated stage. |
-| `activity` | `TEXT` | NOT NULL | Activity description. |
+| `activity` | `TEXT` | NOT NULL | Teacher actions in this stage. |
+| `student_activity` | `TEXT` | NULL | Student actions. |
+| `assessment` | `TEXT` | NULL | Assessment method, descriptors and points. |
+| `resources` | `TEXT` | NULL | Materials used in the stage. |
 | `duration_minutes` | `SMALLINT` | NOT NULL, CHECK `BETWEEN 1 AND 180` | Stage length. |
 | | | UNIQUE (`lesson_plan_id`, `position`) | No two stages share a slot. |
 
@@ -355,7 +362,7 @@ keeping the generator's write path to a single short transaction.
 | Workload | Type / frequency | How the structure serves it |
 | --- | --- | --- |
 | **W1. List a teacher's plans** | Read, every login | `lesson_plans` holds only plan-level columns, so a list page reads narrow rows. The composite B-Tree (`author_id`, `created_at DESC`) returns one teacher's plans newest first without a sort step (verified with `EXPLAIN`, see 6.2). The current API does not paginate yet. |
-| **W2. Generate and save a plan** | Write, the core feature | One transaction inserts 1 row into `lesson_plans` and 6 rows into `lesson_plan_modules`, including generated objective text. Narrow child tables keep the insert cheap. `UNIQUE (lesson_plan_id, position)` rejects duplicate stage slots if the generator retries. Curriculum links in `lesson_plan_objectives` remain a separate planned feature. |
+| **W2. Generate and save a plan** | Write, the core feature | One transaction inserts 1 row into `lesson_plans` (with lesson goal and homework) and 7 rows into `lesson_plan_modules`, including generated objective, student-action, assessment and resource text. Narrow child tables keep the insert cheap. `UNIQUE (lesson_plan_id, position)` rejects duplicate stage slots if the generator retries. Curriculum links in `lesson_plan_objectives` remain a separate planned feature. |
 | **W3. Open a plan in class / render cards** | Read, very frequent | Fetching a plan by its PK, then `SELECT … FROM lesson_plan_modules WHERE lesson_plan_id = $1 ORDER BY position` uses the unique index (`lesson_plan_id`, `position`). The index already returns rows in order. |
 | **W4. Class timetable for a week** | Read, daily | `WHERE class_group_id = $1 AND scheduled_on BETWEEN $2 AND $3` is a range scan on the leading two columns of the `class_lessons` unique index. |
 | **W5. Objective picker in the generator form** | Read, every generation | `learning_objectives (subject_id, grade_level)` index matches the form's two filters exactly. |
@@ -425,7 +432,7 @@ the unique keys of child tables.
 | `learning_objectives` | `id`, (`subject_id`, `code`) | key → `grade_level`, `description` | ✓ |
 | `lesson_plans` | `id` | `id → author_id, subject_id, topic, grade_level, …` | ✓ |
 | `lesson_plan_objectives` | (`lesson_plan_id`, `objective_id`) | none besides the key | ✓ |
-| `lesson_plan_modules` | `id`, (`lesson_plan_id`, `position`) | key → `title`, `objectives`, `activity`, `duration_minutes` | ✓ |
+| `lesson_plan_modules` | `id`, (`lesson_plan_id`, `position`) | key → `title`, `phase`, `thinking_level`, `objectives`, `activity`, `student_activity`, `assessment`, `resources`, `duration_minutes` | ✓ |
 | `class_lessons` | `id`, (`class_group_id`, `scheduled_on`, `lesson_plan_id`) | key → `notes`, `created_at` | ✓ |
 | `quizzes` / `flashcard_decks` | `id` | `id → author_id, lesson_plan_id, title, …` | ✓ |
 | `quiz_questions` / `question_options` / `flashcards` | `id`, (parent FK, `position`) | key → content columns | ✓ |
@@ -603,6 +610,15 @@ npm run db:seed             # loads prisma/seed.sql
   valid, then removes that default for new writes.
 - `npm run db:validate` and `npm run db:generate` pass against the updated Prisma schema. Applying
   the migration to a configured PostgreSQL database requires `npm run db:migrate`.
+
+### 6.2.4 ҚМЖ layout migration (2026-12-08)
+
+- Migration `20261208120000_lesson_plan_template_columns` adds nullable `lesson_goal` and
+  `homework` to `lesson_plans`, and `phase`, `thinking_level`, `student_activity`, `assessment`
+  and `resources` to `lesson_plan_modules`, plus `lesson_plan_modules_phase_chk`. All columns are
+  nullable so plans saved earlier stay valid and render without the new columns.
+- Applied with `npm run db:migrate` to the local PostgreSQL database; `npm run db:validate`
+  passes. A generated plan was saved and reopened through the API with all new columns filled.
 
 ### 6.3 Known limitations
 

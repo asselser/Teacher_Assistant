@@ -130,6 +130,8 @@ model LessonPlan {
   topic           String   @db.VarChar(80)
   gradeLevel      Int      @map("grade_level") @db.SmallInt
   durationMinutes Int      @default(45) @map("duration_minutes") @db.SmallInt
+  lessonGoal      String?  @map("lesson_goal") @db.Text
+  homework        String?  @db.Text
   status          String   @default("DRAFT") @db.VarChar(12)
   createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -161,13 +163,20 @@ model LessonPlanObjective {
 }
 
 model LessonPlanModule {
-  id              String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  lessonPlanId    String @map("lesson_plan_id") @db.Uuid
-  position        Int    @db.SmallInt
-  title           String @db.VarChar(120)
+  id              String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  lessonPlanId    String  @map("lesson_plan_id") @db.Uuid
+  position        Int     @db.SmallInt
+  title           String  @db.VarChar(120)
+  /// START, MIDDLE or END (lesson_plan_modules_phase_chk); null for plans saved before the ҚМЖ layout.
+  phase           String? @db.VarChar(6)
+  thinkingLevel   String? @map("thinking_level") @db.VarChar(30)
   objectives      String? @db.Text
-  activity        String @db.Text
-  durationMinutes Int    @map("duration_minutes") @db.SmallInt
+  /// The teacher's actions in this stage.
+  activity        String  @db.Text
+  studentActivity String? @map("student_activity") @db.Text
+  assessment      String? @db.Text
+  resources       String? @db.Text
+  durationMinutes Int     @map("duration_minutes") @db.SmallInt
 
   lessonPlan LessonPlan @relation(fields: [lessonPlanId], references: [id], onDelete: Cascade, onUpdate: Cascade)
 
