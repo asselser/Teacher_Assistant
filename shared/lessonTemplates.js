@@ -39,14 +39,17 @@ export function minutesLabel(minutes, language) {
 // Whole-lesson texts of the plan header and the homework row.
 const planTexts = {
   kk: {
+    curriculumObjectives: '{gradeNumber}-сынып «{subject}» оқу бағдарламасы бойынша «{topic}» тақырыбына қатысты білім мен дағдыларды меңгеру.',
     lessonGoal: 'Оқушылар «{topic}» тақырыбының негізгі ұғымдарын түсінеді, оларға мысал келтіреді және практикалық тапсырмаларда қолданады.',
     homework: '«{topic}» тақырыбы бойынша 3 практикалық сұрақ немесе есеп құрастырып келу.'
   },
   ru: {
+    curriculumObjectives: 'Освоение знаний и умений по теме «{topic}» в соответствии с учебной программой по предмету «{subject}» для {gradeNumber} класса.',
     lessonGoal: 'Учащиеся понимают основные понятия темы «{topic}», приводят примеры и применяют их в практических заданиях.',
     homework: 'Составить 3 практических вопроса или задачи по теме «{topic}».'
   },
   en: {
+    curriculumObjectives: 'Master the knowledge and skills of "{topic}" set by the grade {gradeNumber} {subject} curriculum.',
     lessonGoal: 'Students understand the key ideas of "{topic}", give their own examples and apply them in practical tasks.',
     homework: 'Write 3 practical questions or problems about "{topic}".'
   }
@@ -299,10 +302,11 @@ export function buildLessonModules({ subject, grade, topic, language }) {
   });
 }
 
-// Builds the whole short-term plan: its goal, homework and ordered stages.
+// Builds the whole short-term plan: curriculum objectives, goal, homework and ordered stages.
 export function buildLessonPlan({ subject, grade, topic, language }) {
-  const values = { topic };
+  const values = { topic, subject: subjectLabel(subject, language), gradeNumber: grade };
   return {
+    curriculumObjectives: fillTemplate(planTexts[language].curriculumObjectives, values),
     lessonGoal: fillTemplate(planTexts[language].lessonGoal, values),
     homework: fillTemplate(planTexts[language].homework, values),
     modules: buildLessonModules({ subject, grade, topic, language })

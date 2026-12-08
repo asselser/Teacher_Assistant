@@ -69,6 +69,10 @@ test('the ҚМЖ template orders stages by phase and fills every column in each 
     assert.deepEqual(phaseOrder, [...phaseOrder].sort((first, second) => first - second));
     assert.equal(plan.modules[0].phase, 'START');
     assert.equal(plan.modules.at(-1).phase, 'END');
+    assert.ok(plan.curriculumObjectives.includes('Linear algorithms'), `${language} curriculum objectives name the topic`);
+    assert.ok(plan.curriculumObjectives.includes('6'), `${language} curriculum objectives name the grade`);
+    assert.ok(plan.curriculumObjectives.length <= 300, 'fits lesson_plans.curriculum_objectives VARCHAR(300)');
+    assert.ok(!/\{\w+\}/.test(plan.curriculumObjectives), 'curriculum placeholders are filled');
     assert.ok(plan.lessonGoal.includes('Linear algorithms'));
     assert.ok(plan.homework.includes('Linear algorithms'));
     for (const module of plan.modules) {
@@ -95,7 +99,7 @@ test('generated lesson plan and ordered modules are saved with their objectives'
       }
     }
   };
-  const { lessonGoal, homework, modules } = buildLessonPlan({
+  const { curriculumObjectives, lessonGoal, homework, modules } = buildLessonPlan({
     subject: { id: 2, code: 'PHYS', name: 'Physics' },
     grade: '5',
     topic: 'Water cycle',
@@ -107,7 +111,7 @@ test('generated lesson plan and ordered modules are saved with their objectives'
     subject: { id: 2 },
     topic: 'Water cycle',
     grade: '5',
-    curriculumObjectives: '5.2.1.1 Describe the water cycle',
+    curriculumObjectives,
     lessonGoal,
     homework,
     modules
@@ -119,8 +123,9 @@ test('generated lesson plan and ordered modules are saved with their objectives'
   assert.equal(savedData.durationMinutes, 45);
   assert.equal(savedData.modules.create[0].position, 1);
   assert.ok(savedData.modules.create[0].objectives);
-  assert.equal(savedData.curriculumObjectives, '5.2.1.1 Describe the water cycle');
-  assert.equal(lessonPlan.curriculumObjectives, '5.2.1.1 Describe the water cycle');
+  assert.ok(curriculumObjectives.includes('Water cycle'));
+  assert.equal(savedData.curriculumObjectives, curriculumObjectives);
+  assert.equal(lessonPlan.curriculumObjectives, curriculumObjectives);
   assert.equal(savedData.lessonGoal, lessonGoal);
   assert.equal(savedData.homework, homework);
   assert.equal(lessonPlan.homework, homework);

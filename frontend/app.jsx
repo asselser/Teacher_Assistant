@@ -1,7 +1,6 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
-  curriculumObjectivesMaxLength,
   gradeOptions,
   validateCustomSubjectName,
   validateLessonRequest,
@@ -471,10 +470,8 @@ function LessonPlanner({ user, initialMessage, onUserUpdated }) {
   const [gradeError, setGradeError] = useState('');
   const [topic, setTopic] = useState('');
   const [topicError, setTopicError] = useState('');
-  const [curriculumObjectives, setCurriculumObjectives] = useState('');
-  const [curriculumObjectivesError, setCurriculumObjectivesError] = useState('');
   const [plans, setPlans] = useState([]);
-  const [planTexts, setPlanTexts] = useState({ lessonGoal: '', homework: '' });
+  const [planTexts, setPlanTexts] = useState({ curriculumObjectives: '', lessonGoal: '', homework: '' });
   const [planCreatedAt, setPlanCreatedAt] = useState(null);
   const [savedPlans, setSavedPlans] = useState([]);
   const [currentView, setCurrentView] = useState('generate');
@@ -546,13 +543,6 @@ function LessonPlanner({ user, initialMessage, onUserUpdated }) {
     setGradeError(gradeOptions.includes(nextGrade) ? '' : 'gradeInvalid');
   }
 
-  function handleCurriculumObjectivesChange(event) {
-    setCurriculumObjectives(event.target.value);
-    if (curriculumObjectivesError) {
-      setCurriculumObjectivesError(event.target.value.trim() ? '' : 'curriculumObjectivesInvalid');
-    }
-  }
-
   function handleTopicChange(event) {
     setTopic(event.target.value);
     if (topicError) setTopicError(event.target.value.trim() ? '' : 'topicInvalid');
@@ -564,7 +554,7 @@ function LessonPlanner({ user, initialMessage, onUserUpdated }) {
     try {
       const { lessonPlan, modules, subject, user: updatedUser } = await apiRequest('/api/lesson-plans/generate', { method: 'POST', body: lessonRequest });
       setPlans(modules);
-      setPlanTexts({ lessonGoal: lessonPlan.lessonGoal, homework: lessonPlan.homework });
+      setPlanTexts({ curriculumObjectives: lessonPlan.curriculumObjectives, lessonGoal: lessonPlan.lessonGoal, homework: lessonPlan.homework });
       setPlanCreatedAt(lessonPlan.createdAt);
       setLastRequest(lessonRequest);
       setPlanSubject(subject);
@@ -588,7 +578,11 @@ function LessonPlanner({ user, initialMessage, onUserUpdated }) {
       const translatedRequest = { ...lastRequest, language };
       const translatedPlan = buildLessonPlan({ ...translatedRequest, subject: planSubject });
       setPlans(translatedPlan.modules);
-      setPlanTexts({ lessonGoal: translatedPlan.lessonGoal, homework: translatedPlan.homework });
+      setPlanTexts({
+        curriculumObjectives: translatedPlan.curriculumObjectives,
+        lessonGoal: translatedPlan.lessonGoal,
+        homework: translatedPlan.homework
+      });
       setLastRequest(translatedRequest);
       setStatusMessage({
         key: 'saved',
@@ -687,17 +681,15 @@ function LessonPlanner({ user, initialMessage, onUserUpdated }) {
       subject: subjectInput(subjectChoice, customSubject),
       grade,
       topic,
-      curriculumObjectives,
       language
     });
     setSubjectError(fieldErrors.subject ?? '');
     setGradeError(fieldErrors.grade ?? '');
     setTopicError(fieldErrors.topic ?? '');
-    setCurriculumObjectivesError(fieldErrors.curriculumObjectives ?? '');
 
-    const firstInvalidField = ['subject', 'grade', 'topic', 'curriculumObjectives'].find((fieldName) => fieldErrors[fieldName]);
+    const firstInvalidField = ['subject', 'grade', 'topic'].find((fieldName) => fieldErrors[fieldName]);
     if (firstInvalidField) {
-      const messageKeys = { subject: 'fixSubject', grade: 'selectGrade', topic: 'enterTopic', curriculumObjectives: 'enterCurriculumObjectives' };
+      const messageKeys = { subject: 'fixSubject', grade: 'selectGrade', topic: 'enterTopic' };
       setStatusMessage({ key: messageKeys[firstInvalidField] });
       formRef.current?.querySelector(`[name="${firstInvalidField}"]`)?.focus();
       return;
@@ -804,22 +796,6 @@ function LessonPlanner({ user, initialMessage, onUserUpdated }) {
               />
               <FieldError id="topic-error" code={topicError} />
             </div>
-            <div className="field-group field-group-wide">
-              <label htmlFor="curriculum-objectives-input">{t.planner.curriculumObjectives}</label>
-              <textarea
-                id="curriculum-objectives-input"
-                name="curriculumObjectives"
-                rows="3"
-                maxLength={curriculumObjectivesMaxLength}
-                placeholder={t.planner.curriculumObjectivesPlaceholder}
-                value={curriculumObjectives}
-                onChange={handleCurriculumObjectivesChange}
-                aria-invalid={curriculumObjectivesError ? 'true' : 'false'}
-                aria-describedby={curriculumObjectivesError ? 'curriculum-objectives-error' : undefined}
-                aria-required="true"
-              />
-              <FieldError id="curriculum-objectives-error" code={curriculumObjectivesError} />
-            </div>
             <div className="form-actions">
               <button className="button button-primary" type="submit" disabled={isLoading}>
                 {isLoading ? t.planner.generating : t.planner.generate}
@@ -830,7 +806,7 @@ function LessonPlanner({ user, initialMessage, onUserUpdated }) {
           <div aria-live="polite" aria-label={t.planner.plansLabel}>
             {plans.length > 0 && (
               <LessonPlanDocument
-                plan={{ ...planTexts, curriculumObjectives: lastRequest.curriculumObjectives, modules: plans }}
+                plan={{ ...planTexts, modules: plans }}
                 subject={planSubject}
                 request={lastRequest}
                 teacher={user}

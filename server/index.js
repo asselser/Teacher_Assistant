@@ -154,14 +154,14 @@ const routes = {
     const { values, fieldErrors } = validateLessonRequest(await readJsonBody(request));
     throwOnFieldErrors(fieldErrors);
     const subject = await resolveSubject(values.subject);
-    const { lessonGoal, homework, modules } = buildLessonPlan({ ...values, subject });
+    const { curriculumObjectives, lessonGoal, homework, modules } = buildLessonPlan({ ...values, subject });
     const lessonPlan = await prisma.$transaction(async (transaction) => {
       const savedPlan = await createLessonPlan({
         authorId: user.id,
         subject,
         topic: values.topic,
         grade: values.grade,
-        curriculumObjectives: values.curriculumObjectives,
+        curriculumObjectives,
         lessonGoal,
         homework,
         modules
