@@ -4,7 +4,7 @@
 
 - **Project:** Teacher Assistant
 - **Team:** Shattyk Rahmetolla, Assel Sergazy
-- **Document version:** 0.3.0 (Deliverable 3: System Analysis and UML). Supersedes the v0.2.0 specification.
+- **Document version:** 0.5.0. Supersedes v0.3.0 (Deliverable 3: System Analysis and UML). v0.5 narrows the scope to the short-term lesson plan (ҚМЖ) only: quizzes, flashcards, games, presentations, worksheets and student accounts are removed (FR-16, FR-17 and FR-20 withdrawn).
 - **Current scope:** Lesson-plan generator prototype with teacher accounts (v0.3 auth) and a Kazakh / Russian / English interface
 - **Status:** Prototype. The frontend and a Node.js API on PostgreSQL (Prisma) exist. Implemented API parts: authentication (FR-07 to FR-09), password reset by email link (FR-23, FR-24), the teacher's subject, lesson-plan generation and persistence (FR-04, FR-10, FR-22), author-scoped listing and retrieval (FR-13), and deletion of eligible drafts (FR-19). Editing, publishing, objectives linking and scheduling remain planned.
 - **Primary artifact:** React web interface for generating lesson plans in three languages
@@ -17,7 +17,7 @@ Every requirement, use case and diagram element carries one of two statuses:
 | Status | Meaning |
 | --- | --- |
 | **Implemented** | Works in the current repository (`frontend/app.jsx`, `server/`, `shared/`) or exists as a verified artifact (`prisma/` migration). It can be demonstrated or tested today. |
-| **Planned (v0.3+)** | Designed in this document but not built. This covers the remaining plan editing and lifecycle features, class scheduling, quizzes, flashcards and admin review. |
+| **Planned (v0.3+)** | Designed in this document but not built. This covers the remaining plan editing and lifecycle features, objectives linking, class scheduling and admin review. |
 
 ---
 
@@ -27,19 +27,18 @@ Every requirement, use case and diagram element carries one of two statuses:
 
 ### 2.1 The problem
 
-Teachers in Kazakhstan's general-education schools must write a **short-term lesson plan (қысқа мерзімді жоспар, ҚМЖ)** for every lesson they teach. Each plan follows a fixed structure: curriculum learning objectives with their codes (e.g. `5.1.2.1`), lesson stages with timings, activities, descriptors and assessment. Teachers also prepare differentiated worksheets and review quizzes by hand.
+Teachers in Kazakhstan's general-education schools must write a **short-term lesson plan (қысқа мерзімді жоспар, ҚМЖ)** for every lesson they teach. Each plan follows a fixed structure: curriculum learning objectives with their codes (e.g. `5.1.2.1`), lesson stages with timings, activities, descriptors and assessment.
 
 | Observation | Consequence |
 | --- | --- |
 | A teacher with 4 to 5 lessons a day writes 18 to 25 plans a week, often typing the same structure again in Word. | Many hours of evening and weekend work, and burnout. |
 | Curriculum objective codes and wording are copied by hand from PDF programmes. | Wrong or outdated codes. Methodologists send plans back for correction. |
 | Plans live in personal files on one laptop or USB stick. | Plans are lost, cannot be reused across classes or years, and colleagues cannot easily share them. |
-| Quizzes and flashcards are created separately from the plan, in other tools. | Assessment duplicates the plan's content, and nothing links a quiz to the objective it checks. |
 | Methodologists review plans on paper or in chat messages. | Slow feedback, and no record of which plans were reviewed. |
 
 ### 2.2 Who is affected
 
-Subject teachers (the main sufferers), school methodologists who check plans, and students, who get less teacher attention when preparation consumes the teacher's time. See the personas in Section 4.
+Subject teachers (the main sufferers) and school methodologists who check plans. Students are affected indirectly, because they get less teacher attention when preparation consumes the teacher's time, but they do not use the system. See the personas in Section 4.
 
 ### 2.3 Constraints from the environment
 
@@ -55,7 +54,7 @@ Subject teachers (the main sufferers), school methodologists who check plans, an
 
 ### 3.1 Product vision
 
-Teacher Assistant is a web application where a teacher picks a subject and topic, gets a structured lesson-plan draft, links it to curriculum objectives, schedules it for a class, and turns it into a quiz or flashcard deck. All of this is stored in one account, so plans can be reused.
+Teacher Assistant is a web application where a teacher picks a subject and topic, gets a structured short-term lesson plan (ҚМЖ), links it to curriculum objectives, and schedules it for a class. All of this is stored in one account, so plans can be reused. The ҚМЖ is the whole product: there are no quizzes, games, presentations or worksheets.
 
 ### 3.2 Capabilities
 
@@ -66,17 +65,17 @@ Teacher Assistant is a web application where a teacher picks a subject and topic
 | Save generated plans, list/read a teacher's plans, and delete eligible drafts | FR-10, FR-13, FR-19 | **Implemented** (API and frontend) |
 | Edit, publish, archive and schedule lesson plans | FR-11, FR-12, FR-15 | Planned (v0.3+) |
 | Link plans to curriculum objectives, schedule them for classes | FR-14, FR-15 | Planned (v0.3+) |
-| Quizzes and flashcard decks | FR-16, FR-17, FR-20 | Planned (v0.3+) |
 | Methodologist (ADMIN) review | FR-18 | Planned (v0.3+) |
 | Relational data model for all of the above | DM-01 to DM-06 | **Implemented** (`prisma/`, verified on PostgreSQL engine; v0.3 auth migration applied on PostgreSQL 19) |
 
 ### 3.3 Out of scope
 
-These items are explicitly **not** part of the product up to v0.4:
+These items are explicitly **not** part of the product:
 
 - AI-generated curriculum-accurate content. The external content service is a placeholder until an AI provider is chosen.
-- The Presentation Builder and the worksheet generator (the README vision). No tables or requirements exist for them yet.
-- Student accounts, student logins, quiz attempts and grades. Students only *view* games on the teacher's screen (FR-20).
+- Presentations and worksheets.
+- Quizzes, flashcards and other classroom games (FR-16, FR-17 and FR-20 were withdrawn in v0.5, and their five tables were dropped by migration `20261209000000_remove_quizzes_flashcards`).
+- Student accounts, student logins and grades.
 - Storage of review comments. ADMIN review is limited to listing and archiving (FR-18), because the schema has no review table.
 - Integration with Kundelik.kz or other school information systems.
 - Offline mode, native mobile apps, and multi-school tenancy.
@@ -86,15 +85,15 @@ These items are explicitly **not** part of the product up to v0.4:
 
 ## 4. User Personas
 
-| | **P1: Aigerim, subject teacher (primary)** | **P2: Gulnara, school methodologist (ADMIN)** | **P3: Dias, 7th-grade student (future)** |
-| --- | --- | --- | --- |
-| Role in system | `users.role = 'TEACHER'` | `users.role = 'ADMIN'` | No account (out of scope). Sees games on the class screen. |
-| Profile | 31, teaches Kazakh language and literature to grades 5 to 7, 22 lessons a week | 48, deputy director for teaching methods, checks 30+ plans a week | 13, likes phone games, loses focus in long revisions |
-| Goals | Produce a correct ҚМЖ in under 10 minutes, reuse plans next year, and get a review quiz with no extra work | See which plans are published, spot plans with wrong objectives, and archive non-compliant ones | Review the lesson quickly and in a fun way |
-| Pain points | Retypes the same structure every evening, copies objective codes from PDFs, and has lost plans on a broken laptop | Paper plans, no overview of who has published what, feedback by chat | Paper quizzes are boring, and he never sees the answers explained |
-| Tech skill | Medium: Word, WhatsApp, Kundelik | Medium-low: prefers simple lists and filters | High on phones, low on desktop |
-| Devices | School PC (Windows, 1366×768), Android phone at home | Office PC with a large monitor (1920×1080) | Classroom projector (teacher's laptop), own phone |
-| Key FRs | FR-01 to FR-17, FR-19, FR-23, FR-24 | FR-08, FR-09, FR-18, FR-23, FR-24 | FR-20 |
+| | **P1: Aigerim, subject teacher (primary)** | **P2: Gulnara, school methodologist (ADMIN)** |
+| --- | --- | --- |
+| Role in system | `users.role = 'TEACHER'` | `users.role = 'ADMIN'` |
+| Profile | 31, teaches Kazakh language and literature to grades 5 to 7, 22 lessons a week | 48, deputy director for teaching methods, checks 30+ plans a week |
+| Goals | Produce a correct ҚМЖ in under 10 minutes and reuse plans next year | See which plans are published, spot plans with wrong objectives, and archive non-compliant ones |
+| Pain points | Retypes the same structure every evening, copies objective codes from PDFs, and has lost plans on a broken laptop | Paper plans, no overview of who has published what, feedback by chat |
+| Tech skill | Medium: Word, WhatsApp, Kundelik | Medium-low: prefers simple lists and filters |
+| Devices | School PC (Windows, 1366×768), Android phone at home | Office PC with a large monitor (1920×1080) |
+| Key FRs | FR-01 to FR-15, FR-19, FR-21 to FR-24 | FR-08, FR-09, FR-18, FR-23, FR-24 |
 
 ---
 
@@ -123,15 +122,12 @@ Priority uses MoSCoW: **M**ust, **S**hould, **C**ould, **W**on't (this release).
 | FR-13 | The system shall list the authenticated teacher's lesson plans newest first and allow retrieval of an individual plan. | M | **Implemented** | The **My plans** view shows loading, empty, error, and list states. It opens a selected plan with `GET /api/lesson-plans/{id}`. The API returns only the caller's plans in `created_at DESC` order; missing or another teacher's plan returns `404`, and invalid UUIDs return `400`. |
 | FR-14 | The system shall link a lesson plan to one or more curriculum learning objectives of the plan's subject. | S | Planned (v0.3+) | `PUT /api/lesson-plans/{id}/objectives` with objective IDs returns `200` and replaces the rows in `lesson_plan_objectives`. An objective from another subject returns `422`. |
 | FR-15 | The system shall schedule a `PUBLISHED` lesson plan for one of the teacher's class groups on a date. | S | Planned (v0.3+) | `POST /api/class-groups/{id}/lessons` returns `201` and inserts into `class_lessons`. Booking the same plan for the same class on the same date returns `409`, and a non-`PUBLISHED` plan returns `409`. |
-| FR-16 | The system shall create a quiz, standalone or attached to a lesson plan, in which every question has at least two options and at least one correct option. | S | Planned (v0.3+) | `POST /api/quizzes` returns `201` and inserts into `quizzes`, `quiz_questions` and `question_options`. A question with < 2 options or 0 correct options returns `400`. `lesson_plan_id` may be `null`. |
-| FR-17 | The system shall create a flashcard deck, standalone or attached to a lesson plan, with non-blank front and back text on every card. | C | Planned (v0.3+) | `POST /api/flashcard-decks` returns `201`. A blank side returns `400` (DB guard: `flashcards_text_not_blank_chk`). |
 | FR-18 | The system shall let an ADMIN list `PUBLISHED` lesson plans of all teachers by subject and grade, and archive a non-compliant plan. | C | Planned (v0.3+) | `GET /api/admin/lesson-plans?subjectId=&gradeLevel=` returns `200` for an ADMIN and `403` for a TEACHER. `POST /api/lesson-plans/{id}/archive` by an ADMIN sets status `ARCHIVED`. Review comments are out of scope. |
-| FR-19 | The system shall delete a `DRAFT` lesson plan that has never been scheduled, together with its modules and objective links. | S | **Implemented** | The frontend requires confirmation before calling `DELETE /api/lesson-plans/{id}`. The API returns `204` only for the authenticated author of an unscheduled `DRAFT`; a missing or another teacher's plan returns `404`, and a non-draft or scheduled plan returns `409`. Modules and objective links cascade, and related quizzes and decks have `lesson_plan_id` set to `NULL`. |
-| FR-20 | The system shall present a quiz one question at a time in a full-screen class mode and reveal the correct option(s) on the teacher's command. | C | Planned (v0.4+) | In class mode, only one question is visible, and correct options are marked with text and an icon, not colour alone, after "Reveal". No student data is stored. |
+| FR-19 | The system shall delete a `DRAFT` lesson plan that has never been scheduled, together with its modules and objective links. | S | **Implemented** | The frontend requires confirmation before calling `DELETE /api/lesson-plans/{id}`. The API returns `204` only for the authenticated author of an unscheduled `DRAFT`; a missing or another teacher's plan returns `404`, and a non-draft or scheduled plan returns `409`. Modules and objective links cascade. |
 
-**Won't (this release):** presentation builder, worksheet generator, student accounts and quiz attempts, review comments (see 3.3).
+**Won't:** presentations, worksheets, quizzes, flashcards and games (FR-16, FR-17 and FR-20 are withdrawn; their numbers are not reused), student accounts, review comments (see 3.3).
 
-**Schema note:** FR-07 to FR-09 use the v0.3 migration `20261126000000_auth_sessions`: a `refresh_tokens` table plus `failed_login_attempts`, `last_failed_login_at` and `locked_until` on `users` (see [database-schema.md](./database-schema.md), 3.1 and 3.15). FR-23 and FR-24 use the migration `20261130000000_password_reset`, which adds the `password_reset_tokens` table (3.16). All other FRs map onto existing tables (see Section 8).
+**Schema note:** FR-07 to FR-09 use the v0.3 migration `20261126000000_auth_sessions`: a `refresh_tokens` table plus `failed_login_attempts`, `last_failed_login_at` and `locked_until` on `users` (see [database-schema.md](./database-schema.md), 3.1 and 3.10). FR-23 and FR-24 use the migration `20261130000000_password_reset`, which adds the `password_reset_tokens` table (3.11). All other FRs map onto existing tables (see Section 8).
 
 ### 5.1 Data Model Requirements (Deliverable 2)
 
@@ -140,7 +136,7 @@ Priority uses MoSCoW: **M**ust, **S**hould, **C**ould, **W**on't (this release).
 | DM-01 | Provide a Crow's Foot ERD. | **Implemented** | `docs/erd.pdf` and `docs/erd.png` show every table with PK/FK badges and labeled cardinalities. |
 | DM-02 | Specify every column. | **Implemented** | `docs/database-schema.md` lists the SQL type, constraints and description of every column. |
 | DM-03 | Normalize to 3NF. | **Implemented** | N:M relationships use the junctions `teacher_subjects`, `lesson_plan_objectives` and `class_lessons`, and the 3NF check is documented. |
-| DM-04 | Enforce integrity in the database. | **Implemented** | FKs declare ON DELETE CASCADE / RESTRICT / SET NULL as documented, and CHECK constraints guard enumerations, ranges and blank text. |
+| DM-04 | Enforce integrity in the database. | **Implemented** | FKs declare ON DELETE CASCADE / RESTRICT as documented (SET NULL was used only by the removed quiz and flashcard tables), and CHECK constraints guard enumerations, ranges and blank text. |
 | DM-05 | Keep the lesson-plan topic rule consistent. | **Implemented** | `lesson_plans.topic` is `VARCHAR(80)` with a not-blank CHECK, matching FR-02 and FR-03. |
 | DM-06 | Index foreign keys. | **Implemented** | Every FK column is the leading column of a B-Tree index. |
 
@@ -202,9 +198,6 @@ These endpoints are used consistently by the activity diagram, the sequence diag
 | `DELETE /api/lesson-plans/{id}` | FR-19 | `204`, `400`, `404`, `409` | **Implemented** (author-scoped eligible drafts) |
 | `PUT /api/lesson-plans/{id}/objectives` | FR-14 | `200` | Planned |
 | `POST /api/class-groups/{id}/lessons` | FR-15 | `201` | Planned |
-| `POST /api/quizzes` | FR-16 | `201` | Planned |
-| `POST /api/flashcard-decks` | FR-17 | `201` | Planned |
-| `GET /api/admin/lesson-plans` | FR-18 | `200` | Planned |
 
 ### 7.2 Supporting endpoints (implemented)
 
@@ -239,11 +232,8 @@ UC IDs refer to [diagrams/behavioral/use-case.md](./diagrams/behavioral/use-case
 | FR-13 | UC-10 | UC, CRC, CD | `lesson_plans`, `lesson_plan_modules` | Implemented |
 | FR-14 | UC-11 | UC, CD | `lesson_plan_objectives`, `learning_objectives` | Planned (v0.3+) |
 | FR-15 | UC-12 | UC, SM-LP, CD | `class_lessons`, `class_groups` | Planned (v0.3+) |
-| FR-16 | UC-13, UC-14 | UC, CRC, CD | `quizzes`, `quiz_questions`, `question_options` | Planned (v0.3+) |
-| FR-17 | UC-15 | UC, CRC, CD | `flashcard_decks`, `flashcards` | Planned (v0.3+) |
 | FR-18 | UC-16 | UC, SM-LP, CD | `lesson_plans`, `users` | Planned (v0.3+) |
 | FR-19 | UC-17 | UC, SM-LP, CD | `lesson_plans` (+ CASCADE / SET NULL children) | Implemented |
-| FR-20 | UC-18 | UC, CD | `quizzes`, `quiz_questions`, `question_options` (read only) | Planned (v0.4+) |
 | FR-21 | not modelled yet | not modelled yet | none (browser `localStorage`) | Implemented |
 | FR-22 | not modelled yet | not modelled yet | none (generated per request) | Implemented |
 | FR-23 | UC-19 | UC, SM-S, SEQ-3, CRC | `users`, `password_reset_tokens` | Implemented |
@@ -259,7 +249,7 @@ UC IDs refer to [diagrams/behavioral/use-case.md](./diagrams/behavioral/use-case
 - The API (`server/`) uses Prisma with the schema in `prisma/schema.prisma`. It reads and writes `users`, `refresh_tokens`, `password_reset_tokens`, `subjects`, `teacher_subjects`, `lesson_plans` and `lesson_plan_modules`; other planned tables are not used yet.
 - The subject list comes from the `subjects` table (the 10 seed subjects), with names translated by `subjects.code` in `shared/lessonTemplates.js`. A subject typed under "Other" is stored as a new `subjects` row with a `CUSTOM_` code and linked through `teacher_subjects`.
 - Password reset works through an emailed link (FR-23, FR-24). Real sending needs the `SMTP_*` settings in `.env`; without them the email, including the link, is printed in the API console. There is no email verification or account deletion yet. The auth rate limit is kept in memory per API process, and behind the Vite proxy every browser shares the proxy's address.
-- The persistent data model is specified in [database-schema.md](./database-schema.md) and implemented in `prisma/schema.prisma` for PostgreSQL 16. It has 16 tables (14 from v0.2.0 plus `refresh_tokens` and `password_reset_tokens` from v0.3) covering users, sessions, subjects, class groups, curriculum objectives, lesson plans and their modules, scheduled class lessons, quizzes and flashcard decks. `prisma/seed.sql` loads fictional sample data; its password hashes are placeholders, so seed users cannot sign in.
+- The persistent data model is specified in [database-schema.md](./database-schema.md) and implemented in `prisma/schema.prisma` for PostgreSQL 16. It has 11 tables (9 from v0.2.0 plus `refresh_tokens` and `password_reset_tokens` from v0.3; the five quiz and flashcard tables were dropped in v0.5) covering users, sessions, subjects, class groups, curriculum objectives, lesson plans and their modules, and scheduled class lessons. `prisma/seed.sql` loads fictional sample data; its password hashes are placeholders, so seed users cannot sign in.
 
 ---
 

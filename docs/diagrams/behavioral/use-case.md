@@ -10,7 +10,9 @@ Mermaid has no native use-case diagram type, so the diagrams are drawn as flowch
 - Dashed arrows labelled «include» / «extend» follow UML direction: an include arrow points from the base use case to the included one, and an extend arrow points from the extension to the base use case.
 - Green use cases are **Implemented**. Dashed-border use cases are **Planned (v0.3+)**.
 
-One diagram with all 20 use cases did not lay out legibly in Mermaid, so the model is shown as **four views of the same system**. A use case that appears in two views (UC-05, UC-13) is the same use case.
+One diagram with all 16 use cases did not lay out legibly in Mermaid, so the model is shown as **three views of the same system**. A use case that appears in two views (UC-05) is the same use case.
+
+v0.5 narrowed the scope to the ҚМЖ: the quiz, flashcard and class-game use cases (UC-13, UC-14, UC-15, UC-18), the Student actor and the former Diagram D were removed. The remaining use cases keep their numbers.
 
 ## Diagram A: Generate and save a lesson plan
 
@@ -26,8 +28,6 @@ flowchart TB
         UC07(["UC-07 Generate and Save Lesson Plan"])
         UC05(["UC-05 Authenticate (Log In)"])
         UC11(["UC-11 Link Curriculum Objectives"])
-        UC14(["UC-14 Attach Quiz to Plan"])
-        UC13(["UC-13 Create Quiz"])
     end
 
     Teacher --- UC01
@@ -37,16 +37,14 @@ flowchart TB
     UC01 -.->|"#lt;#lt;include#gt;#gt;"| UC02
     UC01 -.->|"#lt;#lt;include#gt;#gt;"| UC07
     UC07 -.->|"#lt;#lt;include#gt;#gt;"| UC05
-    UC14 -.->|"#lt;#lt;include#gt;#gt;"| UC13
     UC03 -.->|"#lt;#lt;extend#gt;#gt;"| UC01
-    UC14 -.->|"#lt;#lt;extend#gt;#gt;"| UC07
     UC11 -.->|"#lt;#lt;extend#gt;#gt;"| UC07
 
     classDef implemented fill:#dcfce7,stroke:#15803d,stroke-width:2px,color:#14532d
     classDef planned fill:#ffffff,stroke:#64748b,stroke-width:1.5px,stroke-dasharray:6 4,color:#1e293b
     classDef actor fill:#e0e7ff,stroke:#3730a3,color:#1e1b4b
     class UC01,UC02,UC03 implemented
-    class UC05,UC11,UC13,UC14 planned
+    class UC05,UC11 planned
     class UC07 implemented
     class Teacher,External actor
 ```
@@ -119,33 +117,9 @@ flowchart TB
     class Teacher,Admin,Mail actor
 ```
 
-## Diagram D: Assessment and edu-games
-
-```mermaid
-flowchart TB
-    Teacher["👤 Teacher<br/>(role TEACHER)"]
-    Student["👤 Student<br/>(future, no account)"]
-
-    subgraph SYS["Teacher Assistant (system boundary)"]
-        UC13(["UC-13 Create Quiz"])
-        UC15(["UC-15 Create Flashcard Deck"])
-        UC18(["UC-18 Play Quiz in Class Mode"])
-    end
-
-    Teacher --- UC13
-    Teacher --- UC15
-    Teacher --- UC18
-    UC18 --- Student
-
-    classDef planned fill:#ffffff,stroke:#64748b,stroke-width:1.5px,stroke-dasharray:6 4,color:#1e293b
-    classDef actor fill:#e0e7ff,stroke:#3730a3,color:#1e1b4b
-    class UC13,UC15,UC18 planned
-    class Teacher,Student actor
-```
-
 **Reading notes**
 
-- Totals across the four views: 4 actors, 18 use cases, 4 «include» relationships (UC-01→UC-02, UC-07→UC-05, UC-16→UC-05, UC-14→UC-13) and 3 «extend» relationships (UC-03→UC-01, UC-14→UC-07, UC-11→UC-07).
+- Totals across the three views: 4 actors (Teacher, Admin, External content service, Email service), 16 use cases, 4 «include» relationships (UC-01→UC-02, UC-01→UC-07, UC-07→UC-05, UC-16→UC-05) and 3 «extend» relationships (UC-03→UC-01, UC-11→UC-07, UC-20→UC-19).
 - Every planned Teacher and Admin use case has the precondition "actor is authenticated". The «include» to UC-05 is drawn only for UC-07 and UC-16, so the views stay readable. The tables below state the precondition for every use case.
 - The External service is a secondary actor: the system calls it, it never starts a use case.
 
@@ -239,7 +213,7 @@ flowchart TB
 | Main flow | 1. The UI validates the form and sends `POST /api/lesson-plans/generate` with a Bearer token. 2. The server validates the request and builds the translated modules. 3. The server uses one nested Prisma create to insert a `DRAFT` row in `lesson_plans` and its ordered `lesson_plan_modules`, including generated objective text. 4. The server returns `200` with the saved plan and generated modules. 5. The UI renders the plan. |
 | Alternative / exception flows | 1a. Token missing or expired: `401`, the UI refreshes once and otherwise asks for login. 2a. Invalid topic, subject, grade or language: `400` with `{ error, fieldErrors }`. 3a. Database error: `500`; no partial plan or modules are persisted by the nested create. |
 | Postconditions | One `DRAFT` plan with its generated modules is persisted, or nothing is persisted. |
-| Includes / Extends | Includes UC-05. Extended by UC-11 and UC-14. |
+| Includes / Extends | Includes UC-05. Extended by UC-11. |
 | Related FRs | FR-10 |
 
 ### UC-08 Edit Draft Plan: Planned (v0.3+)
@@ -307,45 +281,6 @@ flowchart TB
 | Includes / Extends | none |
 | Related FRs | FR-15 |
 
-### UC-13 Create Quiz: Planned (v0.3+)
-
-| Field | Value |
-| --- | --- |
-| Actor(s) | Teacher |
-| Preconditions | Authenticated |
-| Trigger | Teacher presses **New quiz** |
-| Main flow | 1. Teacher enters a title and an optional time limit (30 to 7200 s). 2. Teacher adds questions with type, points and options. 3. The UI checks each question has ≥ 2 options and ≥ 1 correct option. 4. The UI sends `POST /api/quizzes`. 5. The server inserts the quiz, questions and options in one transaction and returns `201`. |
-| Alternative / exception flows | 3a or 5a. Rule broken: `400` with the question number in the message. |
-| Postconditions | The quiz is persisted, with `lesson_plan_id` null or set. |
-| Includes / Extends | Included by UC-14 |
-| Related FRs | FR-16 |
-
-### UC-14 Attach Quiz to Plan: Planned (v0.3+)
-
-| Field | Value |
-| --- | --- |
-| Actor(s) | Teacher |
-| Preconditions | UC-07 completed (the plan has an id). |
-| Trigger | After saving, the teacher chooses **Create a quiz from this plan** |
-| Main flow | 1. The system pre-fills the quiz title from the plan topic. 2. Create the quiz (includes UC-13) with `lessonPlanId` set. |
-| Alternative / exception flows | If the plan is later deleted, `quizzes.lesson_plan_id` becomes `NULL` (SET NULL) and the quiz survives. |
-| Postconditions | The quiz is linked to the plan. |
-| Includes / Extends | Extends UC-07. Includes UC-13. |
-| Related FRs | FR-16 |
-
-### UC-15 Create Flashcard Deck: Planned (v0.3+)
-
-| Field | Value |
-| --- | --- |
-| Actor(s) | Teacher |
-| Preconditions | Authenticated |
-| Trigger | Teacher presses **New deck** |
-| Main flow | 1. Teacher enters a title and optionally picks a plan. 2. Teacher adds cards (front and back). 3. The UI sends `POST /api/flashcard-decks`. 4. The server returns `201`. |
-| Alternative / exception flows | 3a. A blank side: `400`. |
-| Postconditions | The deck and its cards are persisted. |
-| Includes / Extends | none |
-| Related FRs | FR-17 |
-
 ### UC-16 Review Published Plans: Planned (v0.3+)
 
 | Field | Value |
@@ -366,24 +301,11 @@ flowchart TB
 | Actor(s) | Teacher (author) |
 | Preconditions | Authenticated author. The plan is `DRAFT` and has never been scheduled. |
 | Trigger | Teacher presses **Delete** and confirms the on-page prompt |
-| Main flow | 1. The UI asks the teacher to confirm. 2. On confirmation, the UI sends `DELETE /api/lesson-plans/{id}`. 3. The server deletes the plan. Modules and objective links CASCADE, and quizzes and decks are SET NULL. 4. The server returns `204`, and the UI removes the plan and announces success. |
+| Main flow | 1. The UI asks the teacher to confirm. 2. On confirmation, the UI sends `DELETE /api/lesson-plans/{id}`. 3. The server deletes the plan. Modules and objective links CASCADE. 4. The server returns `204`, and the UI removes the plan and announces success. |
 | Alternative / exception flows | 1a. The teacher cancels, and the plan remains. 3a. A missing or other teacher's plan returns `404`. 3b. A non-draft or scheduled plan returns `409`, and an error is announced. |
-| Postconditions | The plan and its parts are gone. Linked quizzes and decks remain as standalone. |
+| Postconditions | The plan, its modules and its objective links are gone. |
 | Includes / Extends | none |
 | Related FRs | FR-19 |
-
-### UC-18 Play Quiz in Class Mode: Planned (v0.4+)
-
-| Field | Value |
-| --- | --- |
-| Actor(s) | Teacher (operates), Student (views and answers aloud) |
-| Preconditions | Authenticated teacher with at least one quiz. The projector shows the teacher's screen. |
-| Trigger | Teacher presses **Play in class** |
-| Main flow | 1. The system shows question 1 full-screen. 2. Students answer aloud or on paper. 3. Teacher presses **Reveal**, and correct options are marked with ✓ and text. 4. Teacher presses **Next**, repeating until the last question. |
-| Alternative / exception flows | 1a. The quiz has no questions: "This quiz is empty." |
-| Postconditions | Nothing is stored (no attempts, out of scope). |
-| Includes / Extends | none |
-| Related FRs | FR-20 |
 
 ### UC-19 Request Password Reset: Implemented
 
@@ -427,12 +349,9 @@ flowchart TB
 | UC-10 | FR-13 | Implemented | [class-diagram](../structural/class-diagram.md) |
 | UC-11 | FR-14 | Planned (v0.3+) | [class-diagram](../structural/class-diagram.md) |
 | UC-12 | FR-15 | Planned (v0.3+) | [state-machine](./state-machine.md) |
-| UC-13, UC-14 | FR-16 | Planned (v0.3+) | [class-diagram](../structural/class-diagram.md) |
-| UC-15 | FR-17 | Planned (v0.3+) | [class-diagram](../structural/class-diagram.md) |
 | UC-16 | FR-18 | Planned (v0.3+) | [state-machine](./state-machine.md) |
 | UC-17 | FR-19 | Implemented | [state-machine](./state-machine.md) |
-| UC-18 | FR-20 | Planned (v0.4+) | [class-diagram](../structural/class-diagram.md) |
 | UC-19 | FR-23 | Implemented | [state-machine](./state-machine.md) (session), [sequence](../structural/sequence.md) (password reset) |
 | UC-20 | FR-24 | Implemented | [state-machine](./state-machine.md) (session), [sequence](../structural/sequence.md) (password reset) |
 
-Coverage check: FR-01 to FR-20, FR-23 and FR-24 each appear in at least one use case, and all 20 use cases appear in the SRS traceability matrix (specifications.md §8).
+Coverage check: FR-01 to FR-15, FR-18, FR-19, FR-23 and FR-24 each appear in at least one use case, and all 16 use cases appear in the SRS traceability matrix (specifications.md §8). FR-16, FR-17 and FR-20 were withdrawn in v0.5.

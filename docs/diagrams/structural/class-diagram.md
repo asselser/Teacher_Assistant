@@ -2,7 +2,7 @@
 
 The class model has two views:
 
-1. **Domain model:** one class per Prisma model (16) and three enumerations. Attribute names are the Prisma field names, with the database column in `snake_case` (see [database-schema.md](../../database-schema.md)). Types map as follows: `String @db.Uuid` → `UUID`, `Int` / `SmallInt` → `int`, `DateTime` (`@db.Timestamptz` / `@db.Date`) → `DateTime`, `Boolean` → `Boolean`, `String` / `Text` / `VarChar` → `String`. A trailing `?` marks an optional (nullable) attribute.
+1. **Domain model:** one class per Prisma model (11) and two enumerations. Attribute names are the Prisma field names, with the database column in `snake_case` (see [database-schema.md](../../database-schema.md)). Types map as follows: `String @db.Uuid` → `UUID`, `Int` / `SmallInt` → `int`, `DateTime` (`@db.Timestamptz` / `@db.Date`) → `DateTime`, `Boolean` → `Boolean`, `String` / `Text` / `VarChar` → `String`. A trailing `?` marks an optional (nullable) attribute.
 2. **Services and dependencies:** the service, repository and client classes from the [CRC cards](./crc-cards.md) and how they depend on the domain.
 
 Visibility: `-` private, `+` public, `#` protected. Attributes are private and exposed through methods. Value objects (`AuthContext`, `TokenPair`) have public read-only fields.
@@ -25,12 +25,6 @@ classDiagram
         DRAFT
         PUBLISHED
         ARCHIVED
-    }
-    class QuestionType {
-        <<enumeration>>
-        SINGLE_CHOICE
-        MULTIPLE_CHOICE
-        TRUE_FALSE
     }
 
     class User {
@@ -136,50 +130,6 @@ classDiagram
         -String? notes
         -DateTime createdAt
     }
-    class Quiz {
-        -UUID id
-        -UUID authorId
-        -UUID? lessonPlanId
-        -String title
-        -int? timeLimitSeconds
-        -DateTime createdAt
-        -DateTime updatedAt
-        +addQuestion(question: QuizQuestion) void
-        +isPlayable() Boolean
-    }
-    class QuizQuestion {
-        -UUID id
-        -UUID quizId
-        -int position
-        -String prompt
-        -QuestionType questionType
-        -int points
-        +addOption(option: QuestionOption) void
-        +hasValidOptions() Boolean
-    }
-    class QuestionOption {
-        -UUID id
-        -UUID questionId
-        -int position
-        -String optionText
-        -Boolean isCorrect
-    }
-    class FlashcardDeck {
-        -UUID id
-        -UUID authorId
-        -UUID? lessonPlanId
-        -String title
-        -DateTime createdAt
-        -DateTime updatedAt
-        +addCard(card: Flashcard) void
-    }
-    class Flashcard {
-        -UUID id
-        -UUID deckId
-        -int position
-        -String frontText
-        -String backText
-    }
 
     User "1" *-- "0..*" RefreshToken : signs in with
     User "1" *-- "0..*" PasswordResetToken : recovers with
@@ -194,17 +144,9 @@ classDiagram
     LearningObjective "1" --> "0..*" LessonPlanObjective : targeted by
     LessonPlan "1" --> "0..*" ClassLesson : taught as
     ClassGroup "1" *-- "0..*" ClassLesson : hosts
-    User "1" --> "0..*" Quiz : authors
-    LessonPlan "0..1" o-- "0..*" Quiz : source of
-    Quiz "1" *-- "0..*" QuizQuestion : contains
-    QuizQuestion "1" *-- "1..*" QuestionOption : offers
-    User "1" --> "0..*" FlashcardDeck : authors
-    LessonPlan "0..1" o-- "0..*" FlashcardDeck : source of
-    FlashcardDeck "1" *-- "0..*" Flashcard : contains
 
     User ..> UserRole
     LessonPlan ..> LessonPlanStatus
-    QuizQuestion ..> QuestionType
 ```
 
 ## View 2: Services and dependencies
@@ -340,9 +282,8 @@ The relationship kind follows the foreign key's `ON DELETE` rule in the migratio
 
 | Kind | Mermaid | Used for | FK rule | Reason |
 | --- | --- | --- | --- | --- |
-| **Composition** (filled diamond) | `*--` | LessonPlan → LessonPlanModule, LessonPlan → LessonPlanObjective, Quiz → QuizQuestion, QuizQuestion → QuestionOption, FlashcardDeck → Flashcard, ClassGroup → ClassLesson, User → ClassGroup, User → TeacherSubject, User → RefreshToken, User → PasswordResetToken | `ON DELETE CASCADE` | The part cannot exist without the whole and is deleted with it. |
-| **Aggregation** (hollow diamond) | `o--` | LessonPlan → Quiz, LessonPlan → FlashcardDeck | `ON DELETE SET NULL`, FK nullable | The plan "has" quizzes and decks, but they outlive it as standalone games. Multiplicity `0..1` on the plan side. |
-| **Association** (arrow) | `-->` | User → LessonPlan / Quiz / FlashcardDeck, Subject → LessonPlan / LearningObjective / TeacherSubject, LearningObjective → LessonPlanObjective, LessonPlan → ClassLesson | `ON DELETE RESTRICT` | Independent lifecycles: the referenced object must not be deleted while it is in use. |
+| **Composition** (filled diamond) | `*--` | LessonPlan → LessonPlanModule, LessonPlan → LessonPlanObjective, ClassGroup → ClassLesson, User → ClassGroup, User → TeacherSubject, User → RefreshToken, User → PasswordResetToken | `ON DELETE CASCADE` | The part cannot exist without the whole and is deleted with it. |
+| **Association** (arrow) | `-->` | User → LessonPlan, Subject → LessonPlan / LearningObjective / TeacherSubject, LearningObjective → LessonPlanObjective, LessonPlan → ClassLesson | `ON DELETE RESTRICT` | Independent lifecycles: the referenced object must not be deleted while it is in use. |
 | **Dependency** (dashed) | `..>` | Entities → enums, and every service arrow in View 2 | none | Uses the type, but does not own a reference to it. |
 
 ### Cardinalities vs Prisma
@@ -353,16 +294,15 @@ The relationship kind follows the foreign key's `ON DELETE` rule in the migratio
 | User → RefreshToken | `1` to `0..*` | `RefreshToken.userId String` (required) + `User.refreshTokens RefreshToken[]` |
 | User → PasswordResetToken | `1` to `0..*` | `PasswordResetToken.userId String` (required) + `User.passwordResetTokens PasswordResetToken[]` |
 | LessonPlan → LessonPlanModule | `1` to `1..*` | required `lessonPlanId`. The minimum of 1 is a business rule (FR-10, state-machine guard T1). |
-| LessonPlan → Quiz | `0..1` to `0..*` | `Quiz.lessonPlanId String?`, `onDelete: SetNull` |
-| QuizQuestion → QuestionOption | `1` to `1..*` | required `questionId`. The "≥ 2 options" business rule is in `hasValidOptions()` (FR-16). |
 | LessonPlan ↔ LearningObjective | N:M through `LessonPlanObjective` | `@@id([lessonPlanId, objectiveId])` |
 | LessonPlan ↔ ClassGroup | N:M through `ClassLesson` | `@@unique([classGroupId, scheduledOn, lessonPlanId])` |
 | User ↔ Subject | N:M through `TeacherSubject` | `@@id([userId, subjectId])` |
 
 ### Other notes
 
-- **Enums.** `UserRole`, `LessonPlanStatus` and `QuestionType` are stored as `VARCHAR` with CHECK constraints (`users_role_chk`, `lesson_plans_status_chk`, `quiz_questions_type_chk`), not as PostgreSQL enums. Their values are identical to the enum literals here.
+- **Enums.** `UserRole` and `LessonPlanStatus` are stored as `VARCHAR` with CHECK constraints (`users_role_chk`, `lesson_plans_status_chk`), not as PostgreSQL enums. Their values are identical to the enum literals here.
 - **State machine.** `LessonPlan.publish()`, `unpublish()`, `archive(actor)` and `restore()` implement transitions T4, T6, T7 and T8 from the [state machine](../behavioral/state-machine.md). `canPublish()` is the T4 guard.
 - **Supporting types.** View 2 names some types without drawing them: `Request`, `Response`, `Handler`, `TokenStore`, `PrismaClient`, `ContentItem`, `CreateLessonPlanInput`, `UpdateLessonPlanInput`, `DomainError`, `UserRepository` and `PasswordHasher`. They are framework or DTO types, left out to keep the diagram readable.
 - **v0.3 additions.** View 1 includes the session fields on `User` and the `RefreshToken` class from migration `20261126000000_auth_sessions`, and the `PasswordResetToken` class from migration `20261130000000_password_reset` (FR-23, FR-24). Both are composed into `User` because their rows are deleted with the user (`ON DELETE CASCADE`).
+- **v0.5 scope.** The quiz and flashcard classes (`Quiz`, `QuizQuestion`, `QuestionOption`, `FlashcardDeck`, `Flashcard`), the `QuestionType` enumeration and the aggregation relationships to them were removed together with their tables (migration `20261209000000_remove_quizzes_flashcards`). No relationship uses aggregation any more.
 - Traceability: View 1 implements DM-01 to DM-04 in UML form. View 2 covers FR-01 to FR-19, FR-23 and FR-24 through the use cases listed in [crc-cards.md](./crc-cards.md#notes--traceability).
