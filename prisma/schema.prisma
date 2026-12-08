@@ -130,6 +130,8 @@ model LessonPlan {
   topic           String   @db.VarChar(80)
   gradeLevel      Int      @map("grade_level") @db.SmallInt
   durationMinutes Int      @default(45) @map("duration_minutes") @db.SmallInt
+  /// Typed by the teacher; NULL only for plans saved before 2026-12-08 (lesson_plans_curriculum_objectives_not_blank_chk).
+  curriculumObjectives String? @map("curriculum_objectives") @db.VarChar(300)
   lessonGoal      String?  @map("lesson_goal") @db.Text
   homework        String?  @db.Text
   status          String   @default("DRAFT") @db.VarChar(12)

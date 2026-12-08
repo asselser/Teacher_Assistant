@@ -82,23 +82,35 @@ test('lesson request accepts a curriculum id and rejects invalid fields', () => 
     subject: { id: 2 },
     grade: '5',
     topic: 'Water cycle',
+    curriculumObjectives: ' 5.2.1.1 Describe the water cycle ',
     language: 'en'
   });
   assert.deepEqual(valid.fieldErrors, {});
   assert.deepEqual(valid.values.subject, { id: 2 });
+  assert.equal(valid.values.curriculumObjectives, '5.2.1.1 Describe the water cycle');
 
   const invalid = validateLessonRequest({
     subject: null,
     grade: '12',
     topic: '   ',
+    curriculumObjectives: '   ',
     language: 'fr'
   });
   assert.deepEqual(invalid.fieldErrors, {
     subject: 'subjectRequired',
     grade: 'gradeInvalid',
     topic: 'topicInvalid',
+    curriculumObjectives: 'curriculumObjectivesInvalid',
     language: 'languageInvalid'
   });
+});
+
+test('curriculum objectives are required and limited to 300 characters', () => {
+  const base = { subject: { id: 2 }, grade: '6', topic: 'Linear algorithms', language: 'kk' };
+
+  assert.equal(validateLessonRequest(base).fieldErrors.curriculumObjectives, 'curriculumObjectivesInvalid');
+  assert.equal(validateLessonRequest({ ...base, curriculumObjectives: 'x'.repeat(300) }).fieldErrors.curriculumObjectives, undefined);
+  assert.equal(validateLessonRequest({ ...base, curriculumObjectives: 'x'.repeat(301) }).fieldErrors.curriculumObjectives, 'curriculumObjectivesInvalid');
 });
 
 test('custom subject names allow multilingual text and reject invalid names', () => {

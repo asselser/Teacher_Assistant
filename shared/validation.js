@@ -3,6 +3,8 @@
 import { supportedLanguages } from './lessonTemplates.js';
 
 export const gradeOptions = Array.from({ length: 11 }, (_, offset) => String(offset + 1));
+// Matches lesson_plans.curriculum_objectives VARCHAR(300).
+export const curriculumObjectivesMaxLength = 300;
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const uuidPattern = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
@@ -71,6 +73,7 @@ export function validateLessonRequest(input) {
     subject,
     grade: readText(input.grade),
     topic: readText(input.topic),
+    curriculumObjectives: readText(input.curriculumObjectives),
     language: readText(input.language)
   };
   const fieldErrors = {};
@@ -78,6 +81,9 @@ export function validateLessonRequest(input) {
   if (subjectError) fieldErrors.subject = subjectError;
   if (!gradeOptions.includes(values.grade)) fieldErrors.grade = 'gradeInvalid';
   if (!values.topic || values.topic.length > 80) fieldErrors.topic = 'topicInvalid';
+  if (!values.curriculumObjectives || values.curriculumObjectives.length > curriculumObjectivesMaxLength) {
+    fieldErrors.curriculumObjectives = 'curriculumObjectivesInvalid';
+  }
   if (!supportedLanguages.includes(values.language)) fieldErrors.language = 'languageInvalid';
 
   return { values, fieldErrors };

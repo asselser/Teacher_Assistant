@@ -53,9 +53,10 @@ running games in class.
 
 ![Teacher Assistant ERD](./erd.png)
 
-> **v0.3.1:** all three artefacts (`erd.svg`, `erd.png`, `erd.pdf`) show the current schema: 15
-> tables, including the login-throttling columns on `users`, `refresh_tokens` (R19), the lesson
-> goal and homework on `lesson_plans`, and the ҚМЖ columns on `lesson_plan_modules`
+> **v0.3.2:** all three artefacts (`erd.svg`, `erd.png`, `erd.pdf`) show the current schema: 15
+> tables, including the login-throttling columns on `users`, `refresh_tokens` (R19), the
+> curriculum objectives, lesson goal and homework on `lesson_plans`, and the ҚМЖ columns on
+> `lesson_plan_modules`
 > (`20261208120000_lesson_plan_template_columns`). `password_reset_tokens` (R20) was dropped on
 > 2026-12-08 and is no longer drawn.
 
@@ -158,6 +159,7 @@ A short-term lesson plan (ҚМЖ), produced by the lesson-plan generator.
 | `duration_minutes` | `SMALLINT` | NOT NULL, default `45`, CHECK `BETWEEN 10 AND 180` | Planned lesson length. |
 | `lesson_goal` | `TEXT` | NULL | "Сабақтың мақсаты" row of the ҚМЖ header, in the generation language. NULL for plans saved before 2026-12-08. |
 | `homework` | `TEXT` | NULL | "Үй тапсырмасы" row of the ҚМЖ. NULL for plans saved before 2026-12-08. |
+| `curriculum_objectives` | `VARCHAR(300)` | NULL, CHECK `lesson_plans_curriculum_objectives_not_blank_chk` (`IS NULL OR btrim(...) <> ''`) | "Оқу бағдарламасына сәйкес оқыту мақсаттары" typed by the teacher (required by the API, 1–300 characters). NULL only for plans saved before 2026-12-08. |
 | `status` | `VARCHAR(12)` | NOT NULL, default `'DRAFT'`, CHECK `IN ('DRAFT','PUBLISHED','ARCHIVED')` | Lifecycle state. |
 | `created_at` | `TIMESTAMPTZ(6)` | NOT NULL, default `now()` | Creation time (dashboard sort key). |
 | `updated_at` | `TIMESTAMPTZ(6)` | NOT NULL | Last edit. |
@@ -627,6 +629,12 @@ Password reset was later removed; see 6.2.5.
   them too. Checked on a fresh scratch database: after `npm run db:migrate` the subjects have ids
   1 to 10, and running `prisma/seed.sql` afterwards succeeds without changes to them. On an existing
   database the migration changes nothing.
+
+### 6.2.7 Curriculum objectives on lesson plans (2026-12-08)
+
+- Migration `20261208150000_lesson_plan_curriculum_objectives` adds `curriculum_objectives
+  VARCHAR(300)` and `lesson_plans_curriculum_objectives_not_blank_chk` to `lesson_plans`. Applied
+  with `npm run db:migrate`; `prisma migrate diff` reports no difference afterwards.
 
 ### 6.3 Known limitations
 

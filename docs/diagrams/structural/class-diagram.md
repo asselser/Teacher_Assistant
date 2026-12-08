@@ -95,6 +95,7 @@ classDiagram
         -String topic
         -int gradeLevel
         -int durationMinutes
+        -String curriculumObjectives
         -String lessonGoal
         -String homework
         -LessonPlanStatus status

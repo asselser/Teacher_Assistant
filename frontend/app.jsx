@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
+  curriculumObjectivesMaxLength,
   gradeOptions,
   validateCustomSubjectName,
   validateLessonRequest,
@@ -401,7 +402,7 @@ function LessonPlanDocument({ plan, subject, request, teacher, createdAt, headin
             <HeaderRow label={labels.present} />
             <HeaderRow label={labels.absent} />
             <HeaderRow label={labels.topic}>{request.topic}</HeaderRow>
-            <HeaderRow label={labels.curriculumObjectives} />
+            <HeaderRow label={labels.curriculumObjectives}>{plan.curriculumObjectives}</HeaderRow>
             <HeaderRow label={labels.lessonGoal}>{plan.lessonGoal}</HeaderRow>
             <HeaderRow label={labels.values}>{labels.valuesText}</HeaderRow>
           </tbody>
@@ -470,6 +471,8 @@ function LessonPlanner({ user, initialMessage, onUserUpdated }) {
   const [gradeError, setGradeError] = useState('');
   const [topic, setTopic] = useState('');
   const [topicError, setTopicError] = useState('');
+  const [curriculumObjectives, setCurriculumObjectives] = useState('');
+  const [curriculumObjectivesError, setCurriculumObjectivesError] = useState('');
   const [plans, setPlans] = useState([]);
   const [planTexts, setPlanTexts] = useState({ lessonGoal: '', homework: '' });
   const [planCreatedAt, setPlanCreatedAt] = useState(null);
@@ -541,6 +544,13 @@ function LessonPlanner({ user, initialMessage, onUserUpdated }) {
     const nextGrade = event.target.value;
     setGrade(nextGrade);
     setGradeError(gradeOptions.includes(nextGrade) ? '' : 'gradeInvalid');
+  }
+
+  function handleCurriculumObjectivesChange(event) {
+    setCurriculumObjectives(event.target.value);
+    if (curriculumObjectivesError) {
+      setCurriculumObjectivesError(event.target.value.trim() ? '' : 'curriculumObjectivesInvalid');
+    }
   }
 
   function handleTopicChange(event) {
@@ -677,15 +687,17 @@ function LessonPlanner({ user, initialMessage, onUserUpdated }) {
       subject: subjectInput(subjectChoice, customSubject),
       grade,
       topic,
+      curriculumObjectives,
       language
     });
     setSubjectError(fieldErrors.subject ?? '');
     setGradeError(fieldErrors.grade ?? '');
     setTopicError(fieldErrors.topic ?? '');
+    setCurriculumObjectivesError(fieldErrors.curriculumObjectives ?? '');
 
-    const firstInvalidField = ['subject', 'grade', 'topic'].find((fieldName) => fieldErrors[fieldName]);
+    const firstInvalidField = ['subject', 'grade', 'topic', 'curriculumObjectives'].find((fieldName) => fieldErrors[fieldName]);
     if (firstInvalidField) {
-      const messageKeys = { subject: 'fixSubject', grade: 'selectGrade', topic: 'enterTopic' };
+      const messageKeys = { subject: 'fixSubject', grade: 'selectGrade', topic: 'enterTopic', curriculumObjectives: 'enterCurriculumObjectives' };
       setStatusMessage({ key: messageKeys[firstInvalidField] });
       formRef.current?.querySelector(`[name="${firstInvalidField}"]`)?.focus();
       return;
@@ -697,6 +709,7 @@ function LessonPlanner({ user, initialMessage, onUserUpdated }) {
   const isStatusError = ['saveFailed', 'deleteFailed', 'subjectsFailed', 'subjectSaveFailed'].includes(statusMessage.key);
   const shouldShowStatus = currentView === 'generate' || ['planDeleted', 'deleteFailed'].includes(statusMessage.key);
   const savedPlanDocument = selectedSavedPlan && {
+    curriculumObjectives: selectedSavedPlan.curriculumObjectives,
     lessonGoal: selectedSavedPlan.lessonGoal,
     homework: selectedSavedPlan.homework,
     modules: selectedSavedPlan.modules.map((module) => ({
@@ -791,6 +804,22 @@ function LessonPlanner({ user, initialMessage, onUserUpdated }) {
               />
               <FieldError id="topic-error" code={topicError} />
             </div>
+            <div className="field-group field-group-wide">
+              <label htmlFor="curriculum-objectives-input">{t.planner.curriculumObjectives}</label>
+              <textarea
+                id="curriculum-objectives-input"
+                name="curriculumObjectives"
+                rows="3"
+                maxLength={curriculumObjectivesMaxLength}
+                placeholder={t.planner.curriculumObjectivesPlaceholder}
+                value={curriculumObjectives}
+                onChange={handleCurriculumObjectivesChange}
+                aria-invalid={curriculumObjectivesError ? 'true' : 'false'}
+                aria-describedby={curriculumObjectivesError ? 'curriculum-objectives-error' : undefined}
+                aria-required="true"
+              />
+              <FieldError id="curriculum-objectives-error" code={curriculumObjectivesError} />
+            </div>
             <div className="form-actions">
               <button className="button button-primary" type="submit" disabled={isLoading}>
                 {isLoading ? t.planner.generating : t.planner.generate}
@@ -801,7 +830,7 @@ function LessonPlanner({ user, initialMessage, onUserUpdated }) {
           <div aria-live="polite" aria-label={t.planner.plansLabel}>
             {plans.length > 0 && (
               <LessonPlanDocument
-                plan={{ ...planTexts, modules: plans }}
+                plan={{ ...planTexts, curriculumObjectives: lastRequest.curriculumObjectives, modules: plans }}
                 subject={planSubject}
                 request={lastRequest}
                 teacher={user}

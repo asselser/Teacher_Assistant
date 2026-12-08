@@ -161,6 +161,7 @@ const routes = {
         subject,
         topic: values.topic,
         grade: values.grade,
+        curriculumObjectives: values.curriculumObjectives,
         lessonGoal,
         homework,
         modules

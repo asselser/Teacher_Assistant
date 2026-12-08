@@ -107,6 +107,7 @@ test('generated lesson plan and ordered modules are saved with their objectives'
     subject: { id: 2 },
     topic: 'Water cycle',
     grade: '5',
+    curriculumObjectives: '5.2.1.1 Describe the water cycle',
     lessonGoal,
     homework,
     modules
@@ -118,6 +119,8 @@ test('generated lesson plan and ordered modules are saved with their objectives'
   assert.equal(savedData.durationMinutes, 45);
   assert.equal(savedData.modules.create[0].position, 1);
   assert.ok(savedData.modules.create[0].objectives);
+  assert.equal(savedData.curriculumObjectives, '5.2.1.1 Describe the water cycle');
+  assert.equal(lessonPlan.curriculumObjectives, '5.2.1.1 Describe the water cycle');
   assert.equal(savedData.lessonGoal, lessonGoal);
   assert.equal(savedData.homework, homework);
   assert.equal(lessonPlan.homework, homework);

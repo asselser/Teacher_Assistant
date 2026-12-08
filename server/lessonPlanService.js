@@ -29,6 +29,7 @@ export function toPublicLessonPlan(lessonPlan) {
     topic: lessonPlan.topic,
     gradeLevel: lessonPlan.gradeLevel,
     durationMinutes: lessonPlan.durationMinutes,
+    curriculumObjectives: lessonPlan.curriculumObjectives ?? null,
     lessonGoal: lessonPlan.lessonGoal ?? null,
     homework: lessonPlan.homework ?? null,
     status: lessonPlan.status,
@@ -50,7 +51,7 @@ export function toPublicLessonPlan(lessonPlan) {
   };
 }
 
-export async function createLessonPlan({ authorId, subject, topic, grade, lessonGoal, homework, modules }, database = prisma) {
+export async function createLessonPlan({ authorId, subject, topic, grade, curriculumObjectives, lessonGoal, homework, modules }, database = prisma) {
   const moduleRows = mapGeneratedModulesToRows(modules);
   const lessonPlan = await database.lessonPlan.create({
     data: {
@@ -58,6 +59,7 @@ export async function createLessonPlan({ authorId, subject, topic, grade, lesson
       subjectId: subject.id,
       topic,
       gradeLevel: Number(grade),
+      curriculumObjectives,
       lessonGoal,
       homework,
       durationMinutes: moduleRows.reduce((total, module) => total + module.durationMinutes, 0),
