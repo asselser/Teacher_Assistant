@@ -6,7 +6,7 @@ Student: Shattyk Rahmetolla, Assel Sergazy
 
 ### Implemented features
 - **Teacher accounts:** Registration, sign-in, sign-out, and session refresh.
-- **Lesson-plan generator:** Builds six structured stages in Kazakh, Russian, or English from the selected subject, grade, and topic.
+- **Lesson-plan generator:** Builds a short-term lesson plan (ҚМЖ) in Kazakh, Russian, or English from the selected subject, grade, and topic: a details table, a five-column lesson-flow table (stage/time, teacher actions, student actions, assessment, resources) over seven stages, and homework. The plan can be printed.
 - **Saved plans:** Saves generated plans to PostgreSQL; teachers can list, open, and delete eligible drafts in **My plans**.
 - **Responsive interface:** React + Vite frontend with subject preferences and translated validation/status messages.
 
@@ -58,7 +58,7 @@ Run the built-in Node.js test runner from the project root:
 npm test
 ```
 
-Latest test run: **21 tests passed, 0 failed**. The suite covers shared input validation, lesson-plan ID validation and ownership-scoped plan operations, the in-memory API rate limiter, access-token issue/verification, mocked frontend API requests, and matching Kazakh/Russian/English translation keys. These unit tests do not require a database.
+Latest test run: **23 tests passed, 0 failed**. The suite covers shared input validation, lesson-plan ID validation and ownership-scoped plan operations, the in-memory API rate limiter, access-token issue/verification, mocked frontend API requests, and matching Kazakh/Russian/English translation keys. These unit tests do not require a database.
 
 ### Database setup
 
@@ -87,7 +87,7 @@ The API stores accounts, refresh tokens, each teacher's subjects, and generated 
 - The authentication rate limiter is in memory: it resets when the API restarts and is not shared across API processes. Behind the Vite proxy, development requests share the proxy's client address.
 - Lesson plans use fixed templates, not an AI model; generated content is not verified against curriculum standards.
 - The production deployment targets Render (`render.yaml`). The API binds to `0.0.0.0` only when Render sets the `PORT` variable; locally it stays on `127.0.0.1`.
-- `npm test` runs 21 Node.js unit tests for shared validation, rate limiting, access-token logic, lesson-plan service ownership, mocked API-client behavior, and translation-key parity. It does not include automated browser tests, route-level integration tests, or live PostgreSQL integration tests. `npm run build` checks the Vite production bundle.
+- `npm test` runs 23 Node.js unit tests for shared validation, rate limiting, access-token logic, lesson-plan service ownership, mocked API-client behavior, and translation-key parity. It does not include automated browser tests, route-level integration tests, or live PostgreSQL integration tests. `npm run build` checks the Vite production bundle.
 - The generated preview is held in browser memory and clears on refresh; reopen its persisted copy from **My plans**.
 
 ### Repository map

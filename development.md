@@ -42,7 +42,7 @@ Grade list, custom-subject rules, subject input (`{ id }` or `{ name }`), lesson
 
 ### `shared/lessonTemplates.js`
 
-Supported languages (`kk`, `ru`, `en`), translated names for the seed subjects keyed by `subjects.code`, and the six lesson-stage templates used to build a plan.
+Supported languages (`kk`, `ru`, `en`), translated names for the seed subjects keyed by `subjects.code`, and the ҚМЖ templates used to build a plan: the lesson goal, homework, and seven stages (phase, Bloom level, goal, teacher and student actions, assessment, resources). `buildLessonPlan` returns the whole plan; `buildLessonModules` returns only the stages.
 
 ### `server/` (API, split along the CRC cards)
 
@@ -164,7 +164,7 @@ npm run db:seed
 8. Enter a topic without choosing a grade, submit, and confirm the grade error appears under the grade selector and focus moves to it.
 9. Select a grade, enter a topic, and generate the lesson plan with the button below the fields.
 10. Confirm the live status says the plan was saved, then open **My plans** and confirm the new plan appears.
-11. Open a saved plan and confirm its topic, subject, grade, learning objectives and six lesson stages appear.
+11. Open a saved plan and confirm the ҚМЖ details table, the lesson-flow table with seven stages in three phases, and the homework row appear; at 375px the flow table scrolls inside its own region.
 12. Request deletion, cancel once, then confirm deletion and verify the plan disappears.
 13. Confirm loading, empty-list and API-error feedback in **My plans**.
 14. Switch the language and confirm all navigation, status, list and confirmation text changes.
@@ -197,7 +197,8 @@ After editing:
 - Lesson plans come from fixed templates, not from an AI model; only the topic, subject, and grade change between plans.
 - Errors for malformed API requests (`invalidJson`, `notFound`, and similar) fall back to a generic translated message.
 - The API uses `users`, `refresh_tokens`, `password_reset_tokens`, `subjects`, `teacher_subjects`, `lesson_plans` and `lesson_plan_modules`. Objectives linked through `lesson_plan_objectives` and the remaining scheduling, editing and publishing workflows are not implemented yet.
-- `npm test` currently runs 21 Node.js tests: shared validation, the in-memory rate limiter, access-token logic, lesson-plan service writes/ownership, mocked frontend API-client behavior, and translation-key parity. It does not cover HTTP route integration, a live PostgreSQL database, or browser automation. `npm run build` verifies bundling, not runtime integration.
+- The ҚМЖ fields the system does not know (unit, present/absent counts, curriculum objective codes) are blank cells to fill in by hand after printing. Plans saved before the ҚМЖ migration show only stage titles, goals and teacher actions.
+- `npm test` currently runs 23 Node.js tests: shared validation, the in-memory rate limiter, access-token logic, lesson-plan service writes/ownership, mocked frontend API-client behavior, and translation-key parity. It does not cover HTTP route integration, a live PostgreSQL database, or browser automation. `npm run build` verifies bundling, not runtime integration.
 
 ## 8. Extension Guidance
 
