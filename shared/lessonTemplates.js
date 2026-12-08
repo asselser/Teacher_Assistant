@@ -2,6 +2,9 @@
 // frontend shows subject names from one source.
 export const supportedLanguages = ['kk', 'ru', 'en'];
 
+// Lesson phases of a short-term plan (ҚМЖ); stored in lesson_plan_modules.phase.
+export const lessonPhases = ['START', 'MIDDLE', 'END'];
+
 // Names for the curriculum subjects in prisma/seed.sql, keyed by subjects.code.
 // Subjects without an entry (for example a teacher's own subject) show their stored name.
 export const subjectNames = {
@@ -33,114 +36,240 @@ export function minutesLabel(minutes, language) {
   return language === 'en' ? `${minutes} minutes` : `${minutes} минут`;
 }
 
-// One 45-minute lesson split into six stages.
+// Whole-lesson texts of the plan header and the homework row.
+const planTexts = {
+  kk: {
+    lessonGoal: 'Оқушылар «{topic}» тақырыбының негізгі ұғымдарын түсінеді, оларға мысал келтіреді және практикалық тапсырмаларда қолданады.',
+    homework: '«{topic}» тақырыбы бойынша 3 практикалық сұрақ немесе есеп құрастырып келу.'
+  },
+  ru: {
+    lessonGoal: 'Учащиеся понимают основные понятия темы «{topic}», приводят примеры и применяют их в практических заданиях.',
+    homework: 'Составить 3 практических вопроса или задачи по теме «{topic}».'
+  },
+  en: {
+    lessonGoal: 'Students understand the key ideas of "{topic}", give their own examples and apply them in practical tasks.',
+    homework: 'Write 3 practical questions or problems about "{topic}".'
+  }
+};
+
+// One 45-minute lesson in the ҚМЖ layout: beginning, middle and end, each stage with the
+// teacher's and students' actions, assessment and resources. Assessed stages total 20 points.
 const lessonStages = [
   {
-    minutes: 5,
+    phase: 'START',
+    minutes: 3,
     kk: {
-      title: 'Сабаққа кіріспе',
-      objectives: '«{topic}» тақырыбы бойынша оқушылардың бұрынғы білімін еске түсіру.',
-      activities: 'Қысқа сұрақ-жауап: оқушылар «{topic}» туралы не білетінін айтады, негізгі сөздер тақтаға жазылады.'
+      title: 'Ұйымдастыру кезеңі',
+      thinkingLevel: '',
+      objectives: 'Оқушыларды сабаққа дайындау және ынтымақтастық атмосферасын құру.',
+      teacherActivity: 'Оқушылармен амандасып, түгендейді. «Пазл» әдісімен топқа бөледі: әр оқушы «{topic}» тақырыбына қатысты сөз жазылған карточканың бөлігін алып, өз тобын табады.',
+      studentActivity: 'Мұғаліммен амандасады, карточкалар арқылы топқа бөлінеді, топ атауын таңдайды.',
+      assessment: 'Мадақтау, қолдау көрсету.',
+      resources: 'Қима қағаздар, карточкалар.'
     },
     ru: {
-      title: 'Введение в урок',
-      objectives: 'Актуализировать знания учащихся по теме «{topic}».',
-      activities: 'Короткий опрос: ученики рассказывают, что уже знают о теме «{topic}», ключевые слова записываются на доске.'
+      title: 'Организационный момент',
+      thinkingLevel: '',
+      objectives: 'Настроить учащихся на урок и создать атмосферу сотрудничества.',
+      teacherActivity: 'Приветствует учащихся, отмечает отсутствующих. Делит класс на группы методом «Пазл»: каждый ученик получает часть карточки со словом по теме «{topic}» и находит свою группу.',
+      studentActivity: 'Приветствуют учителя, делятся на группы по карточкам, выбирают название группы.',
+      assessment: 'Похвала, поддержка.',
+      resources: 'Разрезные карточки.'
     },
     en: {
-      title: 'Lesson warm-up',
-      objectives: 'Activate what students already know about "{topic}".',
-      activities: 'Quick question round: students share what they know about "{topic}"; key words go on the board.'
+      title: 'Organisation',
+      thinkingLevel: '',
+      objectives: 'Get students ready for the lesson and set a cooperative atmosphere.',
+      teacherActivity: 'Greets the class and takes the register. Forms groups with the "Puzzle" method: each student takes part of a card with a word about "{topic}" and finds their group.',
+      studentActivity: 'Greet the teacher, form groups using the cards and choose a group name.',
+      assessment: 'Praise and encouragement.',
+      resources: 'Cut-up cards.'
     }
   },
   {
-    minutes: 10,
+    phase: 'START',
+    minutes: 5,
     kk: {
-      title: 'Жаңа материал',
+      title: 'Үй тапсырмасын тексеру және өткен сабаққа шолу',
+      thinkingLevel: 'Білу',
+      objectives: 'Өткен сабақтағы білімді еске түсіріп, «{topic}» тақырыбымен байланыстыру.',
+      teacherActivity: 'Үй тапсырмасының орындалуын тексереді. «Блиц-сұрақ» әдісімен өткен сабақ бойынша 5 қысқа сұрақ қояды және оларды «{topic}» тақырыбына байланыстырады.',
+      studentActivity: 'Үй тапсырмасын тексертеді, блиц сұрақтарға жауап беріп, өткен сабақты еске түсіреді.',
+      assessment: 'Әр дұрыс жауапқа 1 балл. Барлығы 5 балл.',
+      resources: 'Презентация, сұрақ карточкалары.'
+    },
+    ru: {
+      title: 'Проверка домашнего задания и повторение',
+      thinkingLevel: 'Знание',
+      objectives: 'Актуализировать знания прошлого урока и связать их с темой «{topic}».',
+      teacherActivity: 'Проверяет выполнение домашнего задания. Методом «Блиц-опрос» задаёт 5 коротких вопросов по прошлому уроку и связывает их с темой «{topic}».',
+      studentActivity: 'Показывают домашнее задание, отвечают на блиц-вопросы, вспоминают прошлый урок.',
+      assessment: '1 балл за каждый верный ответ. Всего 5 баллов.',
+      resources: 'Презентация, карточки с вопросами.'
+    },
+    en: {
+      title: 'Homework check and review',
+      thinkingLevel: 'Knowledge',
+      objectives: 'Recall the previous lesson and link it to "{topic}".',
+      teacherActivity: 'Checks the homework. Runs a "Quick-fire questions" round of 5 short questions on the previous lesson and links them to "{topic}".',
+      studentActivity: 'Hand in the homework, answer the quick-fire questions and recall the previous lesson.',
+      assessment: '1 point for each correct answer. 5 points in total.',
+      resources: 'Slides, question cards.'
+    }
+  },
+  {
+    phase: 'MIDDLE',
+    minutes: 8,
+    kk: {
+      title: 'Жаңа сабақ',
+      thinkingLevel: 'Түсіну',
       objectives: '«{subject}» пәні бойынша «{topic}» тақырыбының негізгі ұғымдарын түсіну.',
-      activities: 'Мұғалім {gradeNumber}-сынып оқушыларына түсінікті мысалдармен негізгі ұғымдарды түсіндіреді, оқушылар қысқаша жазып алады.'
+      teacherActivity: 'Сабақтың тақырыбы мен мақсатын таныстырады. «{topic}» тақырыбын {gradeNumber}-сынып оқушыларына түсінікті мысалдармен, презентация немесе бейнежазба арқылы түсіндіреді. Сұрақтар қояды: «Бұл ұғым дегеніміз не?», «Оған қандай мысал келтіре аламыз?»',
+      studentActivity: 'Жаңа материалды тыңдап, негізгі ұғымдарды дәптерге жазады, сұрақтарға жауап береді.',
+      assessment: 'Ауызша кері байланыс, мадақтау.',
+      resources: 'Презентация, бейнежазба, оқулық.'
     },
     ru: {
       title: 'Новый материал',
+      thinkingLevel: 'Понимание',
       objectives: 'Понять основные понятия темы «{topic}» по предмету «{subject}».',
-      activities: 'Учитель объясняет ключевые понятия на примерах, понятных ученикам {gradeNumber} класса; ученики делают краткие записи.'
+      teacherActivity: 'Сообщает тему и цель урока. Объясняет тему «{topic}» на примерах, понятных ученикам {gradeNumber} класса, с помощью презентации или видео. Задаёт вопросы: «Что означает это понятие?», «Какой пример можно привести?»',
+      studentActivity: 'Слушают объяснение, записывают ключевые понятия в тетрадь, отвечают на вопросы.',
+      assessment: 'Устная обратная связь, похвала.',
+      resources: 'Презентация, видео, учебник.'
     },
     en: {
       title: 'New material',
+      thinkingLevel: 'Understanding',
       objectives: 'Understand the key ideas of "{topic}" in {subject}.',
-      activities: 'The teacher explains the key ideas with examples suited to grade {gradeNumber}; students take short notes.'
+      teacherActivity: 'Shares the topic and lesson goal. Explains "{topic}" with examples suited to grade {gradeNumber}, using slides or a video. Asks: "What does this idea mean?", "What example can we give?"',
+      studentActivity: 'Listen, write the key ideas in their notebooks and answer the questions.',
+      assessment: 'Oral feedback and praise.',
+      resources: 'Slides, video, textbook.'
     }
   },
   {
-    minutes: 10,
-    kk: {
-      title: 'Мұғаліммен бірге жаттығу',
-      objectives: 'Жаңа білімді мұғалімнің қолдауымен қолдану.',
-      activities: 'Оқушылар жұпта «{topic}» бойынша тапсырмалар орындайды, мұғалім тексеріп, кеңес береді.'
-    },
-    ru: {
-      title: 'Практика с учителем',
-      objectives: 'Применить новые знания при поддержке учителя.',
-      activities: 'Ученики в парах выполняют задания по теме «{topic}», учитель проверяет и подсказывает.'
-    },
-    en: {
-      title: 'Guided practice',
-      objectives: 'Apply the new knowledge with teacher support.',
-      activities: 'Students work in pairs on tasks about "{topic}" while the teacher checks and gives hints.'
-    }
-  },
-  {
+    phase: 'MIDDLE',
     minutes: 10,
     kk: {
       title: 'Топтық жұмыс',
-      objectives: 'Бірлесіп жұмыс істеу дағдысын дамыту және «{topic}» тақырыбын тереңірек түсіну.',
-      activities: 'Топтар «{topic}» тақырыбының бір қыры бойынша постер немесе қысқа таныстырылым дайындайды.'
+      thinkingLevel: 'Қолдану',
+      objectives: 'Жаңа білімді топпен бірлесіп практикалық тапсырмаларда қолдану.',
+      teacherActivity: 'Әр топқа «{topic}» бойынша практикалық тапсырмалар береді. Әр дұрыс орындалған тапсырмаға 1 балл, барлық тапсырманы бірінші болып дұрыс аяқтаған топқа қосымша 1 балл беріледі. Топтардың жұмысын бақылап, бағыт береді.',
+      studentActivity: 'Топпен бірлесіп тапсырмаларды орындайды, нәтижесін сыныпқа таныстырады.',
+      assessment: 'Дескриптор: тапсырмаларды дұрыс орындайды – 6 балл; бірінші болып аяқтайды – 1 балл. Барлығы 7 балл. Топтар бірін-бірі бағалайды.',
+      resources: 'Тапсырма карточкалары, постер, маркерлер.'
     },
     ru: {
       title: 'Групповая работа',
-      objectives: 'Развивать навыки сотрудничества и углубить понимание темы «{topic}».',
-      activities: 'Группы готовят постер или короткую презентацию об одном аспекте темы «{topic}».'
+      thinkingLevel: 'Применение',
+      objectives: 'Применить новые знания в практических заданиях в группе.',
+      teacherActivity: 'Выдаёт каждой группе практические задания по теме «{topic}». За каждое верное задание группа получает 1 балл, группа, первой верно выполнившая все задания, получает ещё 1 балл. Наблюдает за работой и направляет.',
+      studentActivity: 'Выполняют задания в группе и представляют результат классу.',
+      assessment: 'Дескриптор: верно выполняют задания – 6 баллов; завершают первыми – 1 балл. Всего 7 баллов. Взаимооценивание групп.',
+      resources: 'Карточки с заданиями, постер, маркеры.'
     },
     en: {
       title: 'Group work',
-      objectives: 'Build collaboration skills and deepen understanding of "{topic}".',
-      activities: 'Groups prepare a poster or short presentation on one aspect of "{topic}".'
+      thinkingLevel: 'Application',
+      objectives: 'Apply the new knowledge to practical tasks as a group.',
+      teacherActivity: 'Gives each group practical tasks about "{topic}". Each correct task earns 1 point; the first group to finish all tasks correctly gets 1 extra point. Monitors the groups and guides them.',
+      studentActivity: 'Complete the tasks together and present the result to the class.',
+      assessment: 'Descriptor: completes the tasks correctly – 6 points; finishes first – 1 point. 7 points in total. Groups assess each other.',
+      resources: 'Task cards, poster paper, markers.'
     }
   },
   {
-    minutes: 5,
+    phase: 'MIDDLE',
+    minutes: 2,
     kk: {
-      title: 'Бағалау',
-      objectives: '«{topic}» тақырыбын түсіну деңгейін тексеру.',
-      activities: 'Оқушылар 3–5 сұрақтан тұратын қысқа тест орындайды және бағалау критерийлері бойынша бір-бірін тексереді.'
+      title: 'Сергіту сәті',
+      thinkingLevel: '',
+      objectives: 'Оқушылардың зейінін қалпына келтіру.',
+      teacherActivity: 'Әуенмен қысқа сергіту жаттығуын жүргізеді.',
+      studentActivity: 'Бейнежазбадағы қимылдарды әуен ырғағына сай қайталайды.',
+      assessment: 'Мадақтау.',
+      resources: 'Бейнежазба, әуен.'
     },
     ru: {
-      title: 'Оценивание',
-      objectives: 'Проверить понимание темы «{topic}».',
-      activities: 'Ученики выполняют короткий тест из 3–5 вопросов и проверяют друг друга по критериям оценивания.'
+      title: 'Физминутка',
+      thinkingLevel: '',
+      objectives: 'Восстановить внимание учащихся.',
+      teacherActivity: 'Проводит короткую разминку под музыку.',
+      studentActivity: 'Повторяют движения из видео в ритм музыки.',
+      assessment: 'Похвала.',
+      resources: 'Видео, музыка.'
     },
     en: {
-      title: 'Assessment',
-      objectives: 'Check how well students understand "{topic}".',
-      activities: 'Students complete a 3–5 question quiz and peer-check each other against the success criteria.'
+      title: 'Movement break',
+      thinkingLevel: '',
+      objectives: 'Refresh students\' attention.',
+      teacherActivity: 'Leads a short movement break to music.',
+      studentActivity: 'Copy the moves from the video in time with the music.',
+      assessment: 'Praise.',
+      resources: 'Video, music.'
     }
   },
   {
-    minutes: 5,
+    phase: 'MIDDLE',
+    minutes: 10,
     kk: {
-      title: 'Рефлексия',
-      objectives: 'Сабақта не үйренгенін ой елегінен өткізу және келесі қадамды белгілеу.',
-      activities: 'Оқушылар «Бүгін мен ... үйрендім» және «Мен әлі ... білгім келеді» сөйлемдерін аяқтайды.'
+      title: 'Жеке жұмыс',
+      thinkingLevel: 'Талдау',
+      objectives: '«{topic}» тақырыбы бойынша білімді өз бетінше қолданып, нәтижені талдау.',
+      teacherActivity: 'Әр оқушыға күрделілігі әртүрлі A, B, C тапсырмаларын береді (A – білу, B – қолдану, C – талдау). Қажет болса, жеке қолдау көрсетеді.',
+      studentActivity: 'A, B, C тапсырмаларын өз бетінше орындайды, жауабын үлгімен салыстырып тексереді.',
+      assessment: 'Дескриптор: A тапсырмасы – 2 балл; B тапсырмасы – 3 балл; C тапсырмасы – 3 балл. Барлығы 8 балл. Өзін-өзі бағалау.',
+      resources: 'Жұмыс парағы, оқулық.'
     },
     ru: {
-      title: 'Рефлексия',
-      objectives: 'Осмыслить изученное и наметить следующие шаги.',
-      activities: 'Ученики заканчивают предложения «Сегодня я узнал(а)…» и «Я ещё хочу узнать…».'
+      title: 'Индивидуальная работа',
+      thinkingLevel: 'Анализ',
+      objectives: 'Самостоятельно применить знания по теме «{topic}» и проанализировать результат.',
+      teacherActivity: 'Выдаёт каждому ученику задания A, B, C разного уровня (A – знание, B – применение, C – анализ). При необходимости оказывает индивидуальную поддержку.',
+      studentActivity: 'Самостоятельно выполняют задания A, B, C и сверяют ответы с образцом.',
+      assessment: 'Дескриптор: задание A – 2 балла; задание B – 3 балла; задание C – 3 балла. Всего 8 баллов. Самооценивание.',
+      resources: 'Рабочий лист, учебник.'
     },
     en: {
-      title: 'Reflection',
-      objectives: 'Reflect on what was learned and set next steps.',
-      activities: 'Students finish the sentences "Today I learned..." and "I still want to know...".'
+      title: 'Individual work',
+      thinkingLevel: 'Analysis',
+      objectives: 'Apply knowledge of "{topic}" independently and analyse the result.',
+      teacherActivity: 'Gives each student tasks A, B and C of rising difficulty (A – knowledge, B – application, C – analysis). Supports individual students where needed.',
+      studentActivity: 'Complete tasks A, B and C on their own and check their answers against a model.',
+      assessment: 'Descriptor: task A – 2 points; task B – 3 points; task C – 3 points. 8 points in total. Self-assessment.',
+      resources: 'Worksheet, textbook.'
+    }
+  },
+  {
+    phase: 'END',
+    minutes: 7,
+    kk: {
+      title: 'Рефлексия және бағалау',
+      thinkingLevel: 'Бағалау',
+      objectives: 'Сабақта не үйренгенін саралап, өз нәтижесін бағалау.',
+      teacherActivity: 'Сабақты қорытындылайды. «Бағдаршам» рефлексиясын өткізеді. Сабақ бойы жиналған ұпайларды есептеп, үй тапсырмасын түсіндіреді.',
+      studentActivity: '«Бүгін мен ... үйрендім», «Маған ... қиын болды» сөйлемдерін аяқтайды, стикерді бағдаршамның тиісті түсіне жапсырады.',
+      assessment: 'Жалпы 20 балл. Оқушылар ұпайларын бағалау парағына жазады.',
+      resources: 'Стикерлер, «Бағдаршам» постері, бағалау парағы.'
+    },
+    ru: {
+      title: 'Рефлексия и оценивание',
+      thinkingLevel: 'Оценка',
+      objectives: 'Осмыслить изученное и оценить свой результат.',
+      teacherActivity: 'Подводит итоги урока. Проводит рефлексию «Светофор». Подсчитывает баллы, набранные за урок, и объясняет домашнее задание.',
+      studentActivity: 'Заканчивают предложения «Сегодня я узнал(а)…», «Мне было трудно…» и клеят стикер на нужный цвет светофора.',
+      assessment: 'Всего 20 баллов. Ученики записывают баллы в оценочный лист.',
+      resources: 'Стикеры, постер «Светофор», оценочный лист.'
+    },
+    en: {
+      title: 'Reflection and assessment',
+      thinkingLevel: 'Evaluation',
+      objectives: 'Reflect on what was learned and assess one\'s own result.',
+      teacherActivity: 'Sums up the lesson. Runs a "Traffic light" reflection. Adds up the points earned during the lesson and explains the homework.',
+      studentActivity: 'Finish the sentences "Today I learned..." and "I found ... difficult" and put a sticker on the matching traffic-light colour.',
+      assessment: '20 points in total. Students record their points on the assessment sheet.',
+      resources: 'Sticky notes, "Traffic light" poster, assessment sheet.'
     }
   }
 ];
@@ -155,12 +284,27 @@ export function buildLessonModules({ subject, grade, topic, language }) {
     const text = stage[language];
     return {
       id: index + 1,
+      phase: stage.phase,
       title: text.title,
+      thinkingLevel: text.thinkingLevel,
       targetGrade: gradeLabel(grade, language),
       objectives: fillTemplate(text.objectives, values),
       duration: minutesLabel(stage.minutes, language),
       minutes: stage.minutes,
-      activities: fillTemplate(text.activities, values)
+      teacherActivity: fillTemplate(text.teacherActivity, values),
+      studentActivity: fillTemplate(text.studentActivity, values),
+      assessment: text.assessment,
+      resources: text.resources
     };
   });
+}
+
+// Builds the whole short-term plan: its goal, homework and ordered stages.
+export function buildLessonPlan({ subject, grade, topic, language }) {
+  const values = { topic };
+  return {
+    lessonGoal: fillTemplate(planTexts[language].lessonGoal, values),
+    homework: fillTemplate(planTexts[language].homework, values),
+    modules: buildLessonModules({ subject, grade, topic, language })
+  };
 }

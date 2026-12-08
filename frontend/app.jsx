@@ -7,7 +7,7 @@ import {
   validateRegistration,
   validateSignIn
 } from '../shared/validation.js';
-import { buildLessonModules, gradeLabel, minutesLabel, subjectLabel, supportedLanguages } from '../shared/lessonTemplates.js';
+import { buildLessonPlan, gradeLabel, minutesLabel, subjectLabel, supportedLanguages } from '../shared/lessonTemplates.js';
 import * as apiClient from './apiClient.js';
 import { apiRequest } from './apiClient.js';
 import { translations } from './translations.js';
@@ -334,28 +334,126 @@ function SubjectPicker({ subjects, subjectChoice, customSubject, onChoiceChange,
   );
 }
 
-// Shows all generated stages as one continuous lesson plan instead of separate cards.
-function LessonPlanDocument({ modules, subject, request, headingRef }) {
+// Short-term plans write the date as DD.MM.YYYY in every language.
+function formatLessonDate(dateValue) {
+  const date = dateValue ? new Date(dateValue) : new Date();
+  const twoDigits = (number) => String(number).padStart(2, '0');
+  return `${twoDigits(date.getDate())}.${twoDigits(date.getMonth() + 1)}.${date.getFullYear()}`;
+}
+
+function teacherFullName(user, language) {
+  return language === 'en' ? `${user.firstName} ${user.lastName}` : `${user.lastName} ${user.firstName}`;
+}
+
+// Consecutive stages of the same phase form one table body; plans saved before phases existed form one group.
+function groupStagesByPhase(modules) {
+  const groups = [];
+  for (const module of modules) {
+    const phase = module.phase ?? null;
+    const lastGroup = groups.at(-1);
+    if (lastGroup && lastGroup.phase === phase) lastGroup.modules.push(module);
+    else groups.push({ phase, modules: [module] });
+  }
+  return groups;
+}
+
+function BlankCell() {
+  const { t } = useLanguage();
+  return <td className="blank-cell"><span className="visually-hidden">{t.planner.document.blank}</span></td>;
+}
+
+function HeaderRow({ label, children }) {
+  return (
+    <tr>
+      <th scope="row">{label}</th>
+      {children ? <td>{children}</td> : <BlankCell />}
+    </tr>
+  );
+}
+
+// Renders a plan in the short-term plan (ҚМЖ) layout: a details table, the lesson-flow table and homework.
+// Fields the system does not know (unit, attendance, curriculum code) stay blank for the teacher to fill in.
+function LessonPlanDocument({ plan, subject, request, teacher, createdAt, headingRef }) {
   const { language, t } = useLanguage();
-  const totalMinutes = modules.reduce((sum, module) => sum + module.minutes, 0);
+  const labels = t.planner.document;
+  const totalMinutes = plan.modules.reduce((sum, module) => sum + module.minutes, 0);
+  const lessonDate = formatLessonDate(createdAt);
 
   return (
-    <article className="lesson-plan">
-      <h3 ref={headingRef} tabIndex={headingRef ? '-1' : undefined}>{request.topic}</h3>
-      <p className="lesson-subject">
-        {subjectLabel(subject, language)} | {gradeLabel(request.grade, language)} | {minutesLabel(totalMinutes, language)}
-      </p>
-      <h4>{t.planner.objectives}</h4>
-      <ul className="lesson-objectives">
-        {modules.map((module) => <li key={module.id}>{module.objectives}</li>)}
-      </ul>
-      <h4>{t.planner.lessonFlow}</h4>
-      {modules.map((module) => (
-        <p className="lesson-step" key={module.id}>
-          <strong>{module.title} ({module.duration}).</strong> {module.activities}
+    <>
+      <article className="lesson-plan">
+        <p className="lesson-plan-kind">{labels.kind}</p>
+        <h3 ref={headingRef} tabIndex={headingRef ? '-1' : undefined}>{request.topic}</h3>
+        <p className="lesson-subject">
+          {subjectLabel(subject, language)} | {gradeLabel(request.grade, language)} | {minutesLabel(totalMinutes, language)}
         </p>
-      ))}
-    </article>
+
+        <table className="plan-details-table">
+          <caption className="visually-hidden">{labels.headerCaption}</caption>
+          <tbody>
+            <HeaderRow label={labels.section} />
+            <HeaderRow label={labels.teacher}>{teacherFullName(teacher, language)}</HeaderRow>
+            <HeaderRow label={labels.date}>{lessonDate}</HeaderRow>
+            <HeaderRow label={labels.subject}>{subjectLabel(subject, language)}</HeaderRow>
+            <HeaderRow label={labels.grade}>{gradeLabel(request.grade, language)}</HeaderRow>
+            <HeaderRow label={labels.present} />
+            <HeaderRow label={labels.absent} />
+            <HeaderRow label={labels.topic}>{request.topic}</HeaderRow>
+            <HeaderRow label={labels.curriculumObjectives} />
+            <HeaderRow label={labels.lessonGoal}>{plan.lessonGoal}</HeaderRow>
+            <HeaderRow label={labels.values}>{labels.valuesText}</HeaderRow>
+          </tbody>
+        </table>
+
+        <h4>{t.planner.lessonFlow}</h4>
+        <div className="table-scroll" role="region" aria-label={labels.flowCaption} tabIndex="0">
+          <table className="plan-flow-table">
+            <caption className="visually-hidden">{labels.flowCaption}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{labels.stageColumn}</th>
+                <th scope="col">{labels.teacherColumn}</th>
+                <th scope="col">{labels.studentColumn}</th>
+                <th scope="col">{labels.assessmentColumn}</th>
+                <th scope="col">{labels.resourcesColumn}</th>
+              </tr>
+            </thead>
+            {groupStagesByPhase(plan.modules).map((group, groupIndex) => (
+              <tbody key={group.phase ?? groupIndex}>
+                {group.phase && (
+                  <tr className="phase-row">
+                    <th scope="rowgroup" colSpan="5">{labels.phases[group.phase]}</th>
+                  </tr>
+                )}
+                {group.modules.map((module) => (
+                  <tr key={module.id}>
+                    <th scope="row" className="stage-cell">
+                      <span className="stage-title">{module.title}</span>
+                      <span className="stage-meta">{minutesLabel(module.minutes, language)}</span>
+                      {module.thinkingLevel && <span className="stage-level">{module.thinkingLevel}</span>}
+                      {module.objectives && <span className="stage-goal">{labels.stageGoal}: {module.objectives}</span>}
+                    </th>
+                    <td>{module.teacherActivity}</td>
+                    <td>{module.studentActivity}</td>
+                    <td>{module.assessment}</td>
+                    <td>{module.resources}</td>
+                  </tr>
+                ))}
+              </tbody>
+            ))}
+          </table>
+        </div>
+
+        <table className="plan-details-table plan-homework-table">
+          <tbody>
+            <HeaderRow label={labels.homework}>{plan.homework}</HeaderRow>
+          </tbody>
+        </table>
+      </article>
+      <div className="plan-actions plan-print-action">
+        <button className="button button-secondary" type="button" onClick={() => window.print()}>{labels.print}</button>
+      </div>
+    </>
   );
 }
 
@@ -371,6 +469,8 @@ function LessonPlanner({ user, initialMessage, onUserUpdated }) {
   const [topic, setTopic] = useState('');
   const [topicError, setTopicError] = useState('');
   const [plans, setPlans] = useState([]);
+  const [planTexts, setPlanTexts] = useState({ lessonGoal: '', homework: '' });
+  const [planCreatedAt, setPlanCreatedAt] = useState(null);
   const [savedPlans, setSavedPlans] = useState([]);
   const [currentView, setCurrentView] = useState('generate');
   const [selectedSavedPlan, setSelectedSavedPlan] = useState(null);
@@ -450,8 +550,10 @@ function LessonPlanner({ user, initialMessage, onUserUpdated }) {
     setIsLoading(true);
     setStatusMessage({ key: 'building' });
     try {
-      const { modules, subject, user: updatedUser } = await apiRequest('/api/lesson-plans/generate', { method: 'POST', body: lessonRequest });
+      const { lessonPlan, modules, subject, user: updatedUser } = await apiRequest('/api/lesson-plans/generate', { method: 'POST', body: lessonRequest });
       setPlans(modules);
+      setPlanTexts({ lessonGoal: lessonPlan.lessonGoal, homework: lessonPlan.homework });
+      setPlanCreatedAt(lessonPlan.createdAt);
       setLastRequest(lessonRequest);
       setPlanSubject(subject);
       onUserUpdated(updatedUser);
@@ -472,7 +574,9 @@ function LessonPlanner({ user, initialMessage, onUserUpdated }) {
   useEffect(() => {
     if (lastRequest && planSubject && lastRequest.language !== language && !isLoading) {
       const translatedRequest = { ...lastRequest, language };
-      setPlans(buildLessonModules({ ...translatedRequest, subject: planSubject }));
+      const translatedPlan = buildLessonPlan({ ...translatedRequest, subject: planSubject });
+      setPlans(translatedPlan.modules);
+      setPlanTexts({ lessonGoal: translatedPlan.lessonGoal, homework: translatedPlan.homework });
       setLastRequest(translatedRequest);
       setStatusMessage({
         key: 'saved',
@@ -590,14 +694,22 @@ function LessonPlanner({ user, initialMessage, onUserUpdated }) {
 
   const isStatusError = ['saveFailed', 'deleteFailed', 'subjectsFailed', 'subjectSaveFailed'].includes(statusMessage.key);
   const shouldShowStatus = currentView === 'generate' || ['planDeleted', 'deleteFailed'].includes(statusMessage.key);
-  const savedPlanDetailModules = selectedSavedPlan?.modules.map((module) => ({
-    id: module.id,
-    title: module.title,
-    objectives: module.objectives,
-    minutes: module.durationMinutes,
-    duration: minutesLabel(module.durationMinutes, language),
-    activities: module.activity
-  }));
+  const savedPlanDocument = selectedSavedPlan && {
+    lessonGoal: selectedSavedPlan.lessonGoal,
+    homework: selectedSavedPlan.homework,
+    modules: selectedSavedPlan.modules.map((module) => ({
+      id: module.id,
+      phase: module.phase,
+      title: module.title,
+      thinkingLevel: module.thinkingLevel,
+      objectives: module.objectives,
+      minutes: module.durationMinutes,
+      teacherActivity: module.activity,
+      studentActivity: module.studentActivity,
+      assessment: module.assessment,
+      resources: module.resources
+    }))
+  };
   const locale = { kk: 'kk-KZ', ru: 'ru-RU', en: 'en-US' }[language];
 
   return (
@@ -685,7 +797,15 @@ function LessonPlanner({ user, initialMessage, onUserUpdated }) {
           </form>
 
           <div aria-live="polite" aria-label={t.planner.plansLabel}>
-            {plans.length > 0 && <LessonPlanDocument modules={plans} subject={planSubject} request={lastRequest} />}
+            {plans.length > 0 && (
+              <LessonPlanDocument
+                plan={{ ...planTexts, modules: plans }}
+                subject={planSubject}
+                request={lastRequest}
+                teacher={user}
+                createdAt={planCreatedAt}
+              />
+            )}
           </div>
         </section>
       ) : (
@@ -718,9 +838,11 @@ function LessonPlanner({ user, initialMessage, onUserUpdated }) {
             <div className="saved-plan-detail">
               <button className="button button-secondary" type="button" onClick={showSavedPlans}>{t.planner.backToPlans}</button>
               <LessonPlanDocument
-                modules={savedPlanDetailModules}
+                plan={savedPlanDocument}
                 subject={selectedSavedPlan.subject}
                 request={{ topic: selectedSavedPlan.topic, grade: String(selectedSavedPlan.gradeLevel) }}
+                teacher={user}
+                createdAt={selectedSavedPlan.createdAt}
                 headingRef={savedPlanDetailHeadingRef}
               />
               <p className="saved-plan-status">{t.planner.draft}</p>

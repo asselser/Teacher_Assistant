@@ -82,8 +82,32 @@ select:focus-visible, input:focus-visible { outline: 3px solid var(--warm); outl
 .lesson-plan h3 { margin: 0; font: 700 1.5rem Georgia, "Times New Roman", serif; }
 .lesson-plan h4 { margin: 1.5rem 0 0.6rem; color: var(--muted); font-size: 0.76rem; letter-spacing: 0.08em; text-transform: uppercase; }
 .lesson-subject { margin: 0.35rem 0 0; color: var(--accent-dark); font-size: 0.92rem; font-weight: 700; }
-.lesson-objectives { display: grid; gap: 0.35rem; margin: 0; padding-left: 1.25rem; }
-.lesson-step { margin: 0 0 0.75rem; }
+.lesson-plan-kind { margin: 0 0 0.35rem; color: var(--muted); font-size: 0.76rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.plan-details-table, .plan-flow-table { width: 100%; border-collapse: collapse; font-size: 0.92rem; line-height: 1.45; }
+.plan-details-table { margin-top: 1.25rem; }
+.plan-details-table th, .plan-details-table td, .plan-flow-table th, .plan-flow-table td { padding: 0.55rem 0.7rem; border: 1px solid var(--line); text-align: left; vertical-align: top; }
+.plan-details-table th { width: 34%; background: #f1f6f7; }
+.blank-cell { height: 2.4rem; }
+.plan-homework-table { margin-top: 1rem; }
+.table-scroll { overflow-x: auto; border-radius: 0.25rem; }
+.table-scroll:focus-visible { outline: 3px solid var(--warm); outline-offset: 3px; }
+.plan-flow-table { min-width: 52rem; }
+/* Table cells wrap between words only; the card's overflow-wrap: anywhere split words in narrow columns. */
+.plan-details-table th, .plan-details-table td, .plan-flow-table th, .plan-flow-table td { overflow-wrap: break-word; }
+.plan-flow-table thead th:nth-child(1) { width: 18%; }
+.plan-flow-table thead th:nth-child(2) { width: 30%; }
+.plan-flow-table thead th:nth-child(3) { width: 20%; }
+.plan-flow-table thead th:nth-child(4) { width: 17%; }
+.plan-flow-table thead th:nth-child(5) { width: 15%; }
+.plan-flow-table thead th { color: white; background: var(--accent-dark); }
+.plan-flow-table .phase-row th { color: var(--accent-dark); background: var(--accent-soft); font-weight: 700; }
+.plan-flow-table .stage-cell { font-weight: 400; }
+.stage-title { display: block; font-weight: 700; }
+.stage-meta, .stage-level, .stage-goal { display: block; margin-top: 0.25rem; }
+.stage-level { font-style: italic; }
+.stage-goal { color: var(--muted); font-size: 0.84rem; }
+.plan-print-action { margin-top: 0.75rem; }
 .empty-state { grid-column: 1 / -1; padding: 2rem 1rem; margin: 0; color: var(--muted); border: 1px dashed var(--line); text-align: center; }
 .saved-plans-message, .saved-plans-error { padding: 1rem; border-radius: 0.35rem; }
 .saved-plans-message { color: var(--accent-dark); background: var(--accent-soft); }
@@ -116,4 +140,19 @@ select:focus-visible, input:focus-visible { outline: 3px solid var(--warm); outl
   .header-tools { width: 100%; justify-content: space-between; }
   .account-bar { width: 100%; justify-content: space-between; }
   .account-bar .button { width: auto; }
+  .plan-details-table th, .plan-details-table td { display: block; width: auto; }
+  .plan-details-table td { border-top: 0; }
+}
+
+/* Print only the lesson plan so blank fields can be filled in by hand. */
+@media print {
+  body { background: white; }
+  body * { visibility: hidden; }
+  .lesson-plan, .lesson-plan * { visibility: visible; }
+  .lesson-plan { position: absolute; top: 0; left: 0; width: 100%; padding: 0; border: 0; }
+  .table-scroll { overflow: visible; }
+  .plan-flow-table { min-width: 0; font-size: 0.8rem; }
+  .plan-flow-table tr { break-inside: avoid; }
+  /* Browsers skip background colours when printing, so header text must not be white. */
+  .plan-flow-table thead th { color: var(--ink); background: none; }
 }

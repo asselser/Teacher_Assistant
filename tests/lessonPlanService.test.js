@@ -7,7 +7,7 @@ import {
   listLessonPlans,
   mapGeneratedModulesToRows
 } from '../server/lessonPlanService.js';
-import { buildLessonModules } from '../shared/lessonTemplates.js';
+import { buildLessonModules, buildLessonPlan, lessonPhases } from '../shared/lessonTemplates.js';
 
 const teacherId = 'teacher-1';
 const anotherTeacherId = 'teacher-2';
@@ -35,7 +35,7 @@ function samplePlan(authorId = teacherId) {
   };
 }
 
-test('maps all six generated modules to ordered rows with numeric minutes totaling 45', () => {
+test('maps all seven generated ҚМЖ stages to ordered rows with numeric minutes totaling 45', () => {
   const generatedModules = buildLessonModules({
     subject: { id: 2, code: 'PHYS', name: 'Physics' },
     grade: '5',
@@ -45,12 +45,39 @@ test('maps all six generated modules to ordered rows with numeric minutes totali
 
   const rows = mapGeneratedModulesToRows(generatedModules);
 
-  assert.equal(rows.length, 6);
-  assert.deepEqual(rows.map((module) => module.position), [1, 2, 3, 4, 5, 6]);
+  assert.equal(rows.length, 7);
+  assert.deepEqual(rows.map((module) => module.position), [1, 2, 3, 4, 5, 6, 7]);
   assert.ok(rows.every((module) => typeof module.durationMinutes === 'number'));
   assert.equal(rows.reduce((total, module) => total + module.durationMinutes, 0), 45);
   assert.equal(rows[0].objectives, generatedModules[0].objectives);
-  assert.equal(rows[0].activity, generatedModules[0].activities);
+  assert.equal(rows[0].activity, generatedModules[0].teacherActivity);
+  assert.equal(rows[0].studentActivity, generatedModules[0].studentActivity);
+  assert.equal(rows[0].thinkingLevel, null);
+  assert.equal(rows[1].thinkingLevel, 'Knowledge');
+});
+
+test('the ҚМЖ template orders stages by phase and fills every column in each language', () => {
+  for (const language of ['kk', 'ru', 'en']) {
+    const plan = buildLessonPlan({
+      subject: { id: 2, code: 'PHYS', name: 'Physics' },
+      grade: '6',
+      topic: 'Linear algorithms',
+      language
+    });
+    const phaseOrder = plan.modules.map((module) => lessonPhases.indexOf(module.phase));
+
+    assert.deepEqual(phaseOrder, [...phaseOrder].sort((first, second) => first - second));
+    assert.equal(plan.modules[0].phase, 'START');
+    assert.equal(plan.modules.at(-1).phase, 'END');
+    assert.ok(plan.lessonGoal.includes('Linear algorithms'));
+    assert.ok(plan.homework.includes('Linear algorithms'));
+    for (const module of plan.modules) {
+      for (const field of ['title', 'objectives', 'teacherActivity', 'studentActivity', 'assessment', 'resources']) {
+        assert.ok(module[field].trim(), `${language} stage ${module.id} is missing ${field}`);
+      }
+      assert.ok(!/\{\w+\}/.test(module.teacherActivity), 'placeholders are filled');
+    }
+  }
 });
 
 test('generated lesson plan and ordered modules are saved with their objectives', async () => {
@@ -68,7 +95,7 @@ test('generated lesson plan and ordered modules are saved with their objectives'
       }
     }
   };
-  const modules = buildLessonModules({
+  const { lessonGoal, homework, modules } = buildLessonPlan({
     subject: { id: 2, code: 'PHYS', name: 'Physics' },
     grade: '5',
     topic: 'Water cycle',
@@ -80,6 +107,8 @@ test('generated lesson plan and ordered modules are saved with their objectives'
     subject: { id: 2 },
     topic: 'Water cycle',
     grade: '5',
+    lessonGoal,
+    homework,
     modules
   }, database);
 
@@ -89,8 +118,13 @@ test('generated lesson plan and ordered modules are saved with their objectives'
   assert.equal(savedData.durationMinutes, 45);
   assert.equal(savedData.modules.create[0].position, 1);
   assert.ok(savedData.modules.create[0].objectives);
-  assert.equal(lessonPlan.modules.length, 6);
-  assert.equal(lessonPlan.modules[0].activity, modules[0].activities);
+  assert.equal(savedData.lessonGoal, lessonGoal);
+  assert.equal(savedData.homework, homework);
+  assert.equal(lessonPlan.homework, homework);
+  assert.equal(lessonPlan.modules.length, 7);
+  assert.equal(lessonPlan.modules[0].phase, 'START');
+  assert.equal(lessonPlan.modules[0].activity, modules[0].teacherActivity);
+  assert.equal(lessonPlan.modules[0].resources, modules[0].resources);
 });
 
 test('lesson-plan list is restricted to the caller and sorted newest first', async () => {

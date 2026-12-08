@@ -26,7 +26,7 @@ import {
   validateSignIn,
   validateSubjectInput
 } from '../shared/validation.js';
-import { buildLessonModules } from '../shared/lessonTemplates.js';
+import { buildLessonPlan } from '../shared/lessonTemplates.js';
 
 // In production the built frontend is served from frontend/dist alongside the API.
 const distDir = join(fileURLToPath(import.meta.url), '../../frontend/dist');
@@ -154,13 +154,15 @@ const routes = {
     const { values, fieldErrors } = validateLessonRequest(await readJsonBody(request));
     throwOnFieldErrors(fieldErrors);
     const subject = await resolveSubject(values.subject);
-    const modules = buildLessonModules({ ...values, subject });
+    const { lessonGoal, homework, modules } = buildLessonPlan({ ...values, subject });
     const lessonPlan = await prisma.$transaction(async (transaction) => {
       const savedPlan = await createLessonPlan({
         authorId: user.id,
         subject,
         topic: values.topic,
         grade: values.grade,
+        lessonGoal,
+        homework,
         modules
       }, transaction);
       await assignSubject(user.id, subject.id, transaction);

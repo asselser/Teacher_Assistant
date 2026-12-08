@@ -11,9 +11,14 @@ const lessonPlanInclude = {
 export function mapGeneratedModulesToRows(generatedModules) {
   return generatedModules.map((module, index) => ({
     position: index + 1,
+    phase: module.phase,
     title: module.title,
+    thinkingLevel: module.thinkingLevel || null,
     objectives: module.objectives,
-    activity: module.activities,
+    activity: module.teacherActivity,
+    studentActivity: module.studentActivity,
+    assessment: module.assessment,
+    resources: module.resources,
     durationMinutes: module.minutes
   }));
 }
@@ -24,21 +29,28 @@ export function toPublicLessonPlan(lessonPlan) {
     topic: lessonPlan.topic,
     gradeLevel: lessonPlan.gradeLevel,
     durationMinutes: lessonPlan.durationMinutes,
+    lessonGoal: lessonPlan.lessonGoal ?? null,
+    homework: lessonPlan.homework ?? null,
     status: lessonPlan.status,
     createdAt: lessonPlan.createdAt,
     subject: toPublicSubject(lessonPlan.subject),
     modules: lessonPlan.modules.map((module) => ({
       id: module.id,
       position: module.position,
+      phase: module.phase ?? null,
       title: module.title,
+      thinkingLevel: module.thinkingLevel ?? null,
       objectives: module.objectives,
       activity: module.activity,
+      studentActivity: module.studentActivity ?? null,
+      assessment: module.assessment ?? null,
+      resources: module.resources ?? null,
       durationMinutes: module.durationMinutes
     }))
   };
 }
 
-export async function createLessonPlan({ authorId, subject, topic, grade, modules }, database = prisma) {
+export async function createLessonPlan({ authorId, subject, topic, grade, lessonGoal, homework, modules }, database = prisma) {
   const moduleRows = mapGeneratedModulesToRows(modules);
   const lessonPlan = await database.lessonPlan.create({
     data: {
@@ -46,6 +58,8 @@ export async function createLessonPlan({ authorId, subject, topic, grade, module
       subjectId: subject.id,
       topic,
       gradeLevel: Number(grade),
+      lessonGoal,
+      homework,
       durationMinutes: moduleRows.reduce((total, module) => total + module.durationMinutes, 0),
       modules: { create: moduleRows }
     },
