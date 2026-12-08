@@ -174,7 +174,7 @@ function AuthPanel({ initialMode, initialMessage, onAuthenticated }) {
       onAuthenticated(user, { key: isRegistering ? 'welcomeNew' : 'welcomeBack', params: { name: user.firstName } });
     } catch (error) {
       // The server does not say which of the two was wrong, so the error goes under the password field.
-      const nextFieldErrors = error.code === 'wrongCredentials' ? { password: 'wrongCredentials' } : error.fieldErrors;
+      const nextFieldErrors = error.code === 'wrongCredentials' ? { password: 'wrongCredentials' } : error.fieldErrors ?? {};
       setFieldErrors(nextFieldErrors);
       setAuthMessage({ key: 'plainError', params: { reasonCode: error.code }, isError: true });
       focusFirstInvalidField(nextFieldErrors);

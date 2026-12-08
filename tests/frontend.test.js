@@ -60,6 +60,20 @@ test('api client sends JSON and attaches its in-memory access token', async (con
   assert.equal(requests[1].options.headers.Authorization, 'Bearer access-token');
 });
 
+test('api client rejects a successful reply that is not JSON instead of treating it as signed in', async (context) => {
+  const originalFetch = globalThis.fetch;
+  context.after(() => { globalThis.fetch = originalFetch; });
+  globalThis.fetch = async () => new Response('<!DOCTYPE html><html></html>', {
+    status: 200,
+    headers: { 'Content-Type': 'text/html' }
+  });
+
+  await assert.rejects(register({ firstName: 'A', lastName: 'B', email: 'teacher@example.com', password: 'password1' }), {
+    code: 'unexpectedResponse',
+    status: 200
+  });
+});
+
 test('Kazakh, Russian, and English translations have matching key paths', () => {
   const expectedKeys = leafKeys(translations.kk);
 

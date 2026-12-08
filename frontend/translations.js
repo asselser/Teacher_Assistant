@@ -147,6 +147,7 @@ export const translations = {
       lessonPlanNotDeletable: 'Бұл жоспарды өшіру мүмкін емес.',
       cannotReachServer: 'Teacher Assistant серверіне қосылу мүмкін болмады.',
       serverError: 'Серверде қате шықты. Қайталап көріңіз.',
+      unexpectedResponse: 'Сервер күтпеген жауап берді. API іске қосылғанын тексеріңіз.',
       unknown: 'Белгісіз қате шықты. Қайталап көріңіз.'
     },
     errorPrefix: 'Қате'
@@ -300,6 +301,7 @@ export const translations = {
       lessonPlanNotDeletable: 'Этот план нельзя удалить.',
       cannotReachServer: 'Не удалось подключиться к серверу Teacher Assistant.',
       serverError: 'На сервере произошла ошибка. Попробуйте ещё раз.',
+      unexpectedResponse: 'Сервер вернул неожиданный ответ. Проверьте, что API запущен.',
       unknown: 'Произошла неизвестная ошибка. Попробуйте ещё раз.'
     },
     errorPrefix: 'Ошибка'
@@ -450,6 +452,7 @@ export const translations = {
       lessonPlanNotDeletable: 'This lesson plan cannot be deleted.',
       cannotReachServer: 'Cannot reach the Teacher Assistant server.',
       serverError: 'Something went wrong on the server. Try again.',
+      unexpectedResponse: 'The server sent an unexpected reply. Check that the API is running.',
       unknown: 'Something went wrong. Try again.'
     },
     errorPrefix: 'Error'

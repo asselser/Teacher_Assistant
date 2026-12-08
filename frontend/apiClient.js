@@ -29,8 +29,10 @@ async function send(path, { method = 'GET', body, withAuth = true } = {}) {
     throw apiError('cannotReachServer', 0);
   }
   if (response.status === 204) return {};
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw apiError(payload.error ?? 'unknown', response.status, payload.fieldErrors);
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) throw apiError(payload?.error ?? 'unknown', response.status, payload?.fieldErrors);
+  // A successful non-JSON reply means /api did not reach this API (for example a static-only host).
+  if (payload === null || typeof payload !== 'object') throw apiError('unexpectedResponse', response.status);
   return payload;
 }
 
