@@ -53,13 +53,11 @@ running games in class.
 
 ![Teacher Assistant ERD](./erd.png)
 
-> **v0.3 note:** the PNG and PDF exports show the v0.2.0 schema. The editable SVG source includes
-> generated module objective text, but still does not show the authentication additions. The v0.3 migration
-> `20261126000000_auth_sessions` adds three login-throttling columns to `users` and the
-> `refresh_tokens` table (one `users` 1 : 0..N `refresh_tokens` relationship, R19);
-> `20261130000000_password_reset` adds the `password_reset_tokens` table (R20); and
-> `20261207000000_lesson_module_objectives` adds generated objective text to lesson-plan modules.
-> The authentication additions are specified in 3.1, 3.15, 3.16 and 4.1 but not yet drawn in the ERD.
+> **v0.3 note:** the SVG source (`erd.svg`) is v0.3.0 and shows the full current schema, including
+> the three login-throttling columns on `users`, `refresh_tokens` (R19) and `password_reset_tokens`
+> (R20), and generated objective text in `lesson_plan_modules`. The PNG and PDF exports have not
+> been regenerated and still show the v0.2.0 schema; open `erd.svg` in a browser or vector editor
+> for the up-to-date diagram.
 
 How to read the diagram:
 

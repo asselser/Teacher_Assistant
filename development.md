@@ -193,7 +193,7 @@ After editing:
 - A custom subject typed in the planner is saved only when a lesson plan is generated; leaving the page before that keeps the previous subject. Custom subjects become rows in the shared `subjects` table.
 - The auth rate limit is kept in memory, so it resets on restart and is not shared between API processes. Behind the Vite proxy every browser has the proxy's address, so the limit is effectively global in development.
 - The API server is for local development; production hosting (HTTPS with `COOKIE_SECURE=true`, serving the built frontend, trusted proxy headers) is not set up.
-- The ERD images do not show the v0.3 auth columns, `refresh_tokens` and `password_reset_tokens` yet (see `docs/database-schema.md`); the class diagram does.
+- `docs/erd.svg` is v0.3.0 and shows the full schema including `refresh_tokens`, `password_reset_tokens`, and login-throttling columns. The exported `erd.png` and `erd.pdf` have not been regenerated and still reflect v0.2.0.
 - Lesson plans come from fixed templates, not from an AI model; only the topic, subject, and grade change between plans.
 - Errors for malformed API requests (`invalidJson`, `notFound`, and similar) fall back to a generic translated message.
 - The API uses `users`, `refresh_tokens`, `password_reset_tokens`, `subjects`, `teacher_subjects`, `lesson_plans` and `lesson_plan_modules`. Objectives linked through `lesson_plan_objectives` and the remaining scheduling, editing and publishing workflows are not implemented yet.
