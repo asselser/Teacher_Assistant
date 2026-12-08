@@ -104,7 +104,7 @@ Fictional sample data for every table. The ten teachers, classes and dates are c
 
 ### `docs/`
 
-`database-schema.md` is the Deliverable 2 report. `erd.svg` is the diagram source (v0.3.1), and `erd.png` and `erd.pdf` are exports of it made with headless Chrome: open the SVG in a page sized 1810×1350 px, then take a screenshot for the PNG and print to PDF with zero margins.
+`database-schema.md` is the Deliverable 2 report. `erd.svg` is the diagram source (v0.3.2), and `erd.png` and `erd.pdf` are exports of it made with headless Chrome: open the SVG in a page sized 1810×1370 px, then take a screenshot for the PNG and print to PDF with zero margins.
 
 `specifications.md` is the software requirements specification (Deliverable 3). `diagrams/behavioral/` and `diagrams/structural/` hold the UML diagrams as Mermaid code blocks inside Markdown, which GitHub renders directly. To check that every diagram parses locally, run the Mermaid CLI on a file. It needs a Chromium-based browser and is not a project dependency:
 
@@ -157,7 +157,7 @@ npm run db:seed
 5. Sign out, try a wrong password and confirm a red alert and an error under the password field say the email or password is incorrect; then sign in and confirm the saved subject is still selected.
 6. Submit with an empty topic and confirm the helpful message appears and focus returns to the topic input.
 7. Enter a topic without choosing a grade, submit, and confirm the grade error appears under the grade selector and focus moves to it.
-8. Select a grade, enter a topic, and generate the lesson plan with the button below the fields.
+8. Select a grade, enter a topic, submit once with the curriculum objectives empty and confirm the field error, then enter them (e.g. `6.3.2.1 …`) and generate the lesson plan with the button below the fields. Confirm the ҚМЖ details table shows them.
 9. Confirm the live status says the plan was saved, then open **My plans** and confirm the new plan appears.
 10. Open a saved plan and confirm the ҚМЖ details table, the lesson-flow table with seven stages in three phases, and the homework row appear; at 375px the flow table scrolls inside its own region.
 11. Request deletion, cancel once, then confirm deletion and verify the plan disappears.
@@ -190,8 +190,8 @@ After editing:
 - Lesson plans come from fixed templates, not from an AI model; only the topic, subject, and grade change between plans.
 - Errors for malformed API requests (`invalidJson`, `notFound`, and similar) fall back to a generic translated message.
 - The API uses `users`, `refresh_tokens`, `subjects`, `teacher_subjects`, `lesson_plans` and `lesson_plan_modules`. Objectives linked through `lesson_plan_objectives` and the remaining scheduling, editing and publishing workflows are not implemented yet.
-- The ҚМЖ fields the system does not know (unit, present/absent counts, curriculum objective codes) are blank cells to fill in by hand after printing. Plans saved before the ҚМЖ migration show only stage titles, goals and teacher actions.
-- `npm test` currently runs 32 Node.js tests: shared validation, the ҚМЖ template, the in-memory rate limiter, access-token logic, lesson-plan service writes/ownership, HTTP route behaviour of `createApiServer()` up to the first database query (`tests/apiRoutes.test.js`), mocked frontend API-client behavior (including a non-JSON reply), and translation-key parity. It does not cover a live PostgreSQL database or browser automation. `npm run build` verifies bundling, not runtime integration.
+- The ҚМЖ fields the system does not know (unit, present/absent counts) are blank cells to fill in by hand after printing. Curriculum learning objectives are typed by the teacher in the planner form; they are not checked against a real curriculum list. Plans saved before the ҚМЖ migration show only stage titles, goals and teacher actions.
+- `npm test` currently runs 33 Node.js tests: shared validation, the ҚМЖ template, the in-memory rate limiter, access-token logic, lesson-plan service writes/ownership, HTTP route behaviour of `createApiServer()` up to the first database query (`tests/apiRoutes.test.js`), mocked frontend API-client behavior (including a non-JSON reply), and translation-key parity. It does not cover a live PostgreSQL database or browser automation. `npm run build` verifies bundling, not runtime integration.
 
 ## 8. Extension Guidance
 
