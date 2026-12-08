@@ -154,7 +154,7 @@ npm run db:seed
 2. Switch between Қазақ тілі, Русский язык, and English and confirm all text changes immediately.
 3. Submit the empty registration form and confirm every field shows an error in the current language and focus moves to the first one. Confirm there is no subject field.
 4. Create an account and confirm the planner opens with "Select subject". Pick a default subject and reload: it should stay selected. Choose "Other", type a subject, generate a plan, and reload: the custom subject should be kept.
-5. Sign out, try a wrong password, then sign in and confirm the saved subject is still selected.
+5. Sign out, try a wrong password and confirm a red alert and an error under the password field say the email or password is incorrect; then sign in and confirm the saved subject is still selected.
 6. Submit with an empty topic and confirm the helpful message appears and focus returns to the topic input.
 7. Enter a topic without choosing a grade, submit, and confirm the grade error appears under the grade selector and focus moves to it.
 8. Select a grade, enter a topic, and generate the lesson plan with the button below the fields.

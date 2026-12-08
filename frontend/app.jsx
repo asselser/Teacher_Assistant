@@ -162,7 +162,7 @@ function AuthPanel({ initialMode, initialMessage, onAuthenticated }) {
       : validateSignIn(signIn);
     setFieldErrors(validationErrors);
     if (Object.keys(validationErrors).length > 0) {
-      setAuthMessage({ key: 'checkFields' });
+      setAuthMessage({ key: 'checkFields', isError: true });
       focusFirstInvalidField(validationErrors);
       return;
     }
@@ -173,9 +173,11 @@ function AuthPanel({ initialMode, initialMessage, onAuthenticated }) {
       const { user } = await (isRegistering ? apiClient.register(values) : apiClient.signIn(values));
       onAuthenticated(user, { key: isRegistering ? 'welcomeNew' : 'welcomeBack', params: { name: user.firstName } });
     } catch (error) {
-      setFieldErrors(error.fieldErrors);
-      setAuthMessage({ key: 'plainError', params: { reasonCode: error.code } });
-      focusFirstInvalidField(error.fieldErrors);
+      // The server does not say which of the two was wrong, so the error goes under the password field.
+      const nextFieldErrors = error.code === 'wrongCredentials' ? { password: 'wrongCredentials' } : error.fieldErrors;
+      setFieldErrors(nextFieldErrors);
+      setAuthMessage({ key: 'plainError', params: { reasonCode: error.code }, isError: true });
+      focusFirstInvalidField(nextFieldErrors);
       setIsSubmitting(false);
     }
   }
@@ -252,7 +254,7 @@ function AuthPanel({ initialMode, initialMessage, onAuthenticated }) {
         </div>
       </form>
 
-      <StatusMessage message={authMessage} />
+      <StatusMessage message={authMessage} isError={Boolean(authMessage.isError)} />
     </section>
   );
 }

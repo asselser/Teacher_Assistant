@@ -72,7 +72,7 @@ h2 { font-size: clamp(1.8rem, 4vw, 2.5rem); }
 .field-error { margin: 0; color: #a3301f; font-size: 0.88rem; font-weight: 700; }
 select[aria-invalid="true"], input[aria-invalid="true"] { border-color: #a3301f; }
 .auth-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; padding-bottom: 1.5rem; border-bottom: 1px solid var(--line); }
-.status-error { color: #7d2417; background: #fbe9e5; border-left-color: #a3301f; }
+.status-message.status-error { color: #7d2417; background: #fbe9e5; border-left-color: #a3301f; }
 .form-actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; }
 .form-actions-split { flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
 select, input { width: 100%; min-width: 0; padding: 0.75rem 0.85rem; color: var(--ink); background: white; border: 1px solid #b9cbc9; border-radius: 0.35rem; font: inherit; }
