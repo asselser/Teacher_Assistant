@@ -92,7 +92,7 @@ The API stores accounts, refresh tokens, each teacher's subjects, and generated 
 - The authentication rate limiter is in memory: it resets when the API restarts and is not shared across API processes. Behind the Vite proxy, development requests share the proxy's client address.
 - Lesson plans use fixed templates, not an AI model; generated content is not verified against curriculum standards.
 - Password reset is implemented, but email verification is not. Real reset emails require `SMTP_*`; without SMTP configuration, the reset link is printed in the API terminal.
-- There is no production deployment configured. The API is for local development; production HTTPS, hosting, trusted proxy configuration, and `COOKIE_SECURE=true` still need setup.
+- The production deployment targets Render (`render.yaml`). After first deploy, set the `APP_URL` environment variable in the Render dashboard to the service URL so password-reset email links work correctly. The API binds to `0.0.0.0` only when Render sets the `PORT` variable; locally it stays on `127.0.0.1`.
 - `npm test` runs 21 Node.js unit tests for shared validation, rate limiting, access-token logic, lesson-plan service ownership, mocked API-client behavior, and translation-key parity. It does not include automated browser tests, route-level integration tests, or live PostgreSQL integration tests. `npm run build` checks the Vite production bundle.
 - The generated preview is held in browser memory and clears on refresh; reopen its persisted copy from **My plans**. Editing, publishing, curriculum-objective linking, scheduling, presentations, worksheets, quizzes, games, and student accounts are not implemented.
 

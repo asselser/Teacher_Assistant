@@ -1,5 +1,8 @@
 // API gateway: routes, AuthMiddleware, and the auth rate limit. Business rules live in the services.
 import { createServer } from 'node:http';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { extname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   RequestError,
   clientAddress,
@@ -27,6 +30,28 @@ import {
   validateSubjectInput
 } from '../shared/validation.js';
 import { buildLessonModules } from '../shared/lessonTemplates.js';
+
+// In production the built frontend is served from frontend/dist alongside the API.
+const distDir = join(fileURLToPath(import.meta.url), '../../frontend/dist');
+const mimeTypes = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript',
+  '.css': 'text/css',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.ico': 'image/x-icon',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+};
+
+function serveStatic(request, response) {
+  const urlPath = new URL(request.url, 'http://localhost').pathname;
+  const candidate = join(distDir, urlPath);
+  const isFile = candidate.startsWith(distDir) && existsSync(candidate) && statSync(candidate).isFile();
+  const filePath = isFile ? candidate : join(distDir, 'index.html');
+  response.writeHead(200, { 'Content-Type': mimeTypes[extname(filePath)] ?? 'application/octet-stream' });
+  response.end(readFileSync(filePath));
+}
 
 const refreshCookieName = 'ta_refresh';
 // The refresh token is only sent to the auth routes and never readable by page scripts.
@@ -202,7 +227,13 @@ export function createApiServer() {
         const { allowed, retryAfterSeconds } = authRateLimit(clientAddress(request));
         if (!allowed) throw new RequestError(429, 'tooManyRequests', { headers: { 'Retry-After': String(retryAfterSeconds) } });
       }
-      if (!route) throw new RequestError(404, 'notFound');
+      if (!route) {
+        if (!pathname.startsWith('/api/') && existsSync(distDir)) {
+          serveStatic(request, response);
+          return;
+        }
+        throw new RequestError(404, 'notFound');
+      }
       await route(request, response);
     } catch (error) {
       if (error instanceof RequestError) {
@@ -219,8 +250,10 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is not set. Copy .env.example to .env first.');
   assertTokenConfiguration();
   await prisma.$connect();
-  const port = Number(process.env.API_PORT ?? 3001);
-  createApiServer().listen(port, '127.0.0.1', () => {
-    console.log(`Teacher Assistant API listening on http://127.0.0.1:${port}`);
+  const port = Number(process.env.PORT ?? process.env.API_PORT ?? 3001);
+  // Render (and other PaaS hosts) set PORT and require binding to 0.0.0.0.
+  const host = process.env.PORT ? '0.0.0.0' : '127.0.0.1';
+  createApiServer().listen(port, host, () => {
+    console.log(`Teacher Assistant API listening on http://${host}:${port}`);
   });
 }
