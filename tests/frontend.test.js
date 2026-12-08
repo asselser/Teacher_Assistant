@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { apiRequest, register, requestPasswordReset } from '../frontend/apiClient.js';
+import { apiRequest, register, signIn } from '../frontend/apiClient.js';
 import { translations } from '../frontend/translations.js';
 
 function leafKeys(value, prefix = '') {
@@ -20,7 +20,7 @@ test('api client maps server error responses to code, status, and field errors',
     fieldErrors: { email: 'emailInvalid' }
   }), { status: 400, headers: { 'Content-Type': 'application/json' } });
 
-  await assert.rejects(requestPasswordReset({ email: 'bad', language: 'en' }), (error) => {
+  await assert.rejects(signIn({ email: 'bad', password: '' }), (error) => {
     assert.equal(error.code, 'checkFields');
     assert.equal(error.status, 400);
     assert.deepEqual(error.fieldErrors, { email: 'emailInvalid' });
@@ -33,7 +33,7 @@ test('api client reports an unavailable server as a stable error', async (contex
   context.after(() => { globalThis.fetch = originalFetch; });
   globalThis.fetch = async () => { throw new Error('network unavailable'); };
 
-  await assert.rejects(requestPasswordReset({ email: 'teacher@example.com', language: 'en' }), {
+  await assert.rejects(signIn({ email: 'teacher@example.com', password: 'pass' }), {
     code: 'cannotReachServer',
     status: 0
   });

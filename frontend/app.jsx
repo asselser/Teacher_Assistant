@@ -4,8 +4,6 @@ import {
   gradeOptions,
   validateCustomSubjectName,
   validateLessonRequest,
-  validatePasswordReset,
-  validatePasswordResetRequest,
   validateRegistration,
   validateSignIn
 } from '../shared/validation.js';
@@ -123,7 +121,7 @@ function LanguageSwitcher({ language, onLanguageChange }) {
   );
 }
 
-function AuthPanel({ initialMode, initialMessage, onAuthenticated, onForgotPassword }) {
+function AuthPanel({ initialMode, initialMessage, onAuthenticated }) {
   const { t } = useLanguage();
   const [mode, setMode] = useState(initialMode);
   const [registration, setRegistration] = useState(emptyRegistration);
@@ -247,12 +245,7 @@ function AuthPanel({ initialMode, initialMessage, onAuthenticated, onForgotPassw
           onChange={(event) => updateField('password', event.target.value)}
           errorCode={fieldErrors.password}
         />
-        <div className={isRegistering ? 'form-actions' : 'form-actions form-actions-split'}>
-          {!isRegistering && (
-            <button className="link-button" type="button" onClick={() => onForgotPassword(signIn.email.trim())}>
-              {t.auth.forgotLink}
-            </button>
-          )}
+        <div className="form-actions">
           <button className="button button-primary" type="submit" disabled={isSubmitting}>
             {isSubmitting ? t.auth.wait : isRegistering ? t.auth.registerButton : t.auth.signInButton}
           </button>
@@ -264,187 +257,9 @@ function AuthPanel({ initialMode, initialMessage, onAuthenticated, onForgotPassw
   );
 }
 
-function ForgotPasswordPanel({ initialEmail, onBack }) {
+function AuthPage({ notice, start, onAuthenticated }) {
   const { language, t } = useLanguage();
-  const [email, setEmail] = useState(initialEmail);
-  const [emailError, setEmailError] = useState('');
-  const [message, setMessage] = useState({ key: 'forgotIntro' });
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const emailRef = useRef(null);
-
-  function handleEmailChange(event) {
-    setEmail(event.target.value);
-    if (emailError) setEmailError(validatePasswordResetRequest({ email: event.target.value, language }).fieldErrors.email ?? '');
-  }
-
-  async function submitRequest(event) {
-    event.preventDefault();
-    if (isSubmitting) return;
-    const { values, fieldErrors } = validatePasswordResetRequest({ email, language });
-    setEmailError(fieldErrors.email ?? '');
-    if (fieldErrors.email) {
-      setMessage({ key: 'checkFields' });
-      emailRef.current?.focus();
-      return;
-    }
-
-    setIsSubmitting(true);
-    setMessage({ key: 'sendingLink' });
-    try {
-      await apiClient.requestPasswordReset(values);
-      setMessage({ key: 'resetLinkSent', params: { email: values.email } });
-    } catch (error) {
-      setEmailError(error.fieldErrors?.email ?? '');
-      setMessage({ key: 'plainError', params: { reasonCode: error.code } });
-    } finally {
-      setIsSubmitting(false);
-    }
-  }
-
-  return (
-    <section className="planner auth-panel" aria-labelledby="forgot-title">
-      <div className="section-heading">
-        <div>
-          <p className="eyebrow">{t.auth.panelEyebrow}</p>
-          <h2 id="forgot-title">{t.auth.forgotTitle}</h2>
-        </div>
-        <button className="link-button" type="button" onClick={onBack}>{t.auth.backToSignIn}</button>
-      </div>
-
-      <form className="auth-form" onSubmit={submitRequest} noValidate>
-        <TextField
-          id="reset-email-input"
-          name="email"
-          label={t.auth.email}
-          type="email"
-          autoComplete="email"
-          maxLength={120}
-          inputRef={emailRef}
-          value={email}
-          onChange={handleEmailChange}
-          errorCode={emailError}
-        />
-        <div className="form-actions">
-          <button className="button button-primary" type="submit" disabled={isSubmitting}>
-            {isSubmitting ? t.auth.wait : t.auth.sendLink}
-          </button>
-        </div>
-      </form>
-
-      <StatusMessage message={message} />
-    </section>
-  );
-}
-
-function ResetPasswordPanel({ token, onPasswordChanged, onRequestNewLink }) {
-  const { t } = useLanguage();
-  const [passwords, setPasswords] = useState({ password: '', confirmPassword: '' });
-  const [fieldErrors, setFieldErrors] = useState({});
-  const [message, setMessage] = useState({ key: 'resetIntro' });
-  const [isLinkInvalid, setIsLinkInvalid] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const formRef = useRef(null);
-
-  function updatePassword(fieldName, fieldValue) {
-    const nextPasswords = { ...passwords, [fieldName]: fieldValue };
-    setPasswords(nextPasswords);
-    if (fieldErrors.password || fieldErrors.confirmPassword) {
-      setFieldErrors(validatePasswordReset({ token, ...nextPasswords }).fieldErrors);
-    }
-  }
-
-  async function submitNewPassword(event) {
-    event.preventDefault();
-    if (isSubmitting) return;
-    const { values, fieldErrors: validationErrors } = validatePasswordReset({ token, ...passwords });
-    if (validationErrors.token) {
-      setIsLinkInvalid(true);
-      setMessage({ key: 'plainError', params: { reasonCode: 'resetLinkInvalid' } });
-      return;
-    }
-    setFieldErrors(validationErrors);
-    if (Object.keys(validationErrors).length > 0) {
-      setMessage({ key: 'checkFields' });
-      formRef.current?.querySelector(`[name="${Object.keys(validationErrors)[0]}"]`)?.focus();
-      return;
-    }
-
-    setIsSubmitting(true);
-    setMessage({ key: 'savingPassword' });
-    try {
-      await apiClient.resetPassword(values);
-      onPasswordChanged();
-    } catch (error) {
-      setIsLinkInvalid(error.code === 'resetLinkInvalid');
-      setFieldErrors(error.fieldErrors ?? {});
-      setMessage({ key: 'plainError', params: { reasonCode: error.code } });
-      setIsSubmitting(false);
-    }
-  }
-
-  return (
-    <section className="planner auth-panel" aria-labelledby="reset-title">
-      <div className="section-heading">
-        <div>
-          <p className="eyebrow">{t.auth.panelEyebrow}</p>
-          <h2 id="reset-title">{t.auth.resetTitle}</h2>
-        </div>
-        <button className="link-button" type="button" onClick={onRequestNewLink}>{t.auth.requestNewLink}</button>
-      </div>
-
-      <form className="auth-form" ref={formRef} onSubmit={submitNewPassword} noValidate>
-        <TextField
-          id="new-password-input"
-          name="password"
-          label={t.auth.newPassword}
-          type="password"
-          autoComplete="new-password"
-          maxLength={72}
-          value={passwords.password}
-          onChange={(event) => updatePassword('password', event.target.value)}
-          errorCode={fieldErrors.password}
-        />
-        <TextField
-          id="confirm-password-input"
-          name="confirmPassword"
-          label={t.auth.confirmPassword}
-          type="password"
-          autoComplete="new-password"
-          maxLength={72}
-          value={passwords.confirmPassword}
-          onChange={(event) => updatePassword('confirmPassword', event.target.value)}
-          errorCode={fieldErrors.confirmPassword}
-        />
-        <div className="form-actions">
-          <button className="button button-primary" type="submit" disabled={isSubmitting || isLinkInvalid}>
-            {isSubmitting ? t.auth.wait : t.auth.saveNewPassword}
-          </button>
-        </div>
-      </form>
-
-      <StatusMessage message={message} />
-    </section>
-  );
-}
-
-// `start` says which panel opens first: the account forms, the forgot-password form, or the
-// new-password form when the page was opened from a reset link.
-function AuthPage({ notice, start, resetToken, onAuthenticated, onPasswordChanged, onRequestNewLink }) {
-  const { language, t } = useLanguage();
-  const [view, setView] = useState(resetToken ? 'reset' : start.mode === 'forgot' ? 'forgot' : 'account');
-  const [accountStart, setAccountStart] = useState(start);
-  const [forgotEmail, setForgotEmail] = useState('');
   usePageTitle(t.pageTitles.auth);
-
-  function showForgotPassword(email) {
-    setForgotEmail(email);
-    setView('forgot');
-  }
-
-  function showSignIn() {
-    setAccountStart({ mode: 'signin', message: { key: 'authSignIn' } });
-    setView('account');
-  }
 
   return (
     <main className="page-shell page-content auth-page">
@@ -457,18 +272,11 @@ function AuthPage({ notice, start, resetToken, onAuthenticated, onPasswordChange
           {t.errorPrefix}: {formatMessage(t, language, notice)}
         </div>
       )}
-      {view === 'account' && (
-        <AuthPanel
-          initialMode={accountStart.mode}
-          initialMessage={accountStart.message}
-          onAuthenticated={onAuthenticated}
-          onForgotPassword={showForgotPassword}
-        />
-      )}
-      {view === 'forgot' && <ForgotPasswordPanel initialEmail={forgotEmail} onBack={showSignIn} />}
-      {view === 'reset' && (
-        <ResetPasswordPanel token={resetToken} onPasswordChanged={onPasswordChanged} onRequestNewLink={onRequestNewLink} />
-      )}
+      <AuthPanel
+        initialMode={start.mode}
+        initialMessage={start.message}
+        onAuthenticated={onAuthenticated}
+      />
     </main>
   );
 }
@@ -1018,16 +826,10 @@ function PlannerPage({ user, initialMessage, onUserUpdated }) {
   );
 }
 
-// Reset links look like /#reset=<token>; the token stays in the fragment so it never reaches server logs.
-function readResetToken() {
-  return new URLSearchParams(window.location.hash.slice(1)).get('reset') ?? '';
-}
-
 const defaultAuthStart = { mode: 'register', message: { key: 'authIntro' } };
 
 function App() {
   const [language, setLanguage] = useState(initialLanguage);
-  const [resetToken, setResetToken] = useState(readResetToken);
   const [authStart, setAuthStart] = useState(defaultAuthStart);
   // undefined while the saved session is being checked, null when signed out.
   const [user, setUser] = useState(undefined);
@@ -1058,26 +860,6 @@ function App() {
         if (error.status !== 401) setAuthNotice({ key: 'sessionFailed', params: { reasonCode: error.code } });
       });
   }, []);
-
-  useEffect(() => {
-    const handleHashChange = () => setResetToken(readResetToken());
-    window.addEventListener('hashchange', handleHashChange);
-    return () => window.removeEventListener('hashchange', handleHashChange);
-  }, []);
-
-  function leaveResetLink(nextAuthStart) {
-    window.history.replaceState(null, '', window.location.pathname + window.location.search);
-    setAuthStart(nextAuthStart);
-    setResetToken('');
-  }
-
-  // The server revoked every session of this account, so this tab is signed out too.
-  function handlePasswordChanged() {
-    apiClient.clearSession();
-    setUser(null);
-    setAuthNotice(null);
-    leaveResetLink({ mode: 'signin', message: { key: 'passwordUpdated' } });
-  }
 
   function handleAuthenticated(authenticatedUser, welcomeMessage) {
     setAuthNotice(null);
@@ -1115,23 +897,20 @@ function App() {
         </div>
       </header>
 
-      {(resetToken || user === null) && (
+      {user === null && (
         <AuthPage
-          key={resetToken ? 'reset' : authStart.mode + authStart.message.key}
-          notice={resetToken ? null : authNotice}
+          key={authStart.mode + authStart.message.key}
+          notice={authNotice}
           start={authStart}
-          resetToken={resetToken}
           onAuthenticated={handleAuthenticated}
-          onPasswordChanged={handlePasswordChanged}
-          onRequestNewLink={() => leaveResetLink({ mode: 'forgot', message: { key: 'forgotIntro' } })}
         />
       )}
-      {!resetToken && user === undefined && (
+      {user === undefined && (
         <main className="page-shell page-content">
           <StatusMessage message={{ key: 'checking' }} />
         </main>
       )}
-      {!resetToken && user && <PlannerPage user={user} initialMessage={plannerMessage} onUserUpdated={setUser} />}
+      {user && <PlannerPage user={user} initialMessage={plannerMessage} onUserUpdated={setUser} />}
     </LanguageContext.Provider>
   );
 }

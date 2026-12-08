@@ -22,15 +22,6 @@ export const translations = {
       password: 'Құпиясөз',
       registerButton: 'Аккаунт ашу',
       signInButton: 'Кіру',
-      forgotLink: 'Құпиясөзді ұмыттыңыз ба?',
-      forgotTitle: 'Құпиясөзді қалпына келтіру',
-      sendLink: 'Сілтеме жіберу',
-      backToSignIn: 'Кіруге оралу',
-      resetTitle: 'Жаңа құпиясөз орнату',
-      newPassword: 'Жаңа құпиясөз',
-      confirmPassword: 'Жаңа құпиясөзді қайталаңыз',
-      saveNewPassword: 'Құпиясөзді сақтау',
-      requestNewLink: 'Жаңа сілтеме сұрау',
       wait: 'Күте тұрыңыз...'
     },
     planner: {
@@ -77,12 +68,6 @@ export const translations = {
       lessonFlow: 'Сабақ барысы'
     },
     status: {
-      forgotIntro: 'Тіркелген email-ді жазыңыз. Құпиясөзді жаңартуға арналған сілтеме жібереміз.',
-      sendingLink: 'Сілтеме жіберілуде...',
-      resetLinkSent: 'Егер {email} тіркелген болса, оған сілтеме жіберілді. Сілтеме 30 минут жарамды.',
-      resetIntro: 'Жаңа құпиясөзді екі рет жазыңыз.',
-      savingPassword: 'Құпиясөз сақталуда...',
-      passwordUpdated: 'Құпиясөз жаңартылды. Жаңа құпиясөзбен кіріңіз.',
       checking: 'Аккаунт тексерілуде...',
       authIntro: 'Мұғалім аккаунтын ашыңыз немесе бар аккаунтпен кіріңіз.',
       authRegister: 'Мұғалім аккаунтын ашыңыз.',
@@ -110,8 +95,6 @@ export const translations = {
       sessionFailed: 'Аккаунтты тексеру мүмкін болмады. {reason}'
     },
     errors: {
-      passwordMismatch: 'Құпиясөздер сәйкес келмейді.',
-      resetLinkInvalid: 'Сілтеме жарамсыз, пайдаланылған немесе мерзімі өткен. Жаңа сілтеме сұраңыз.',
       firstNameInvalid: '50 таңбаға дейін атыңызды жазыңыз.',
       lastNameInvalid: '50 таңбаға дейін тегіңізді жазыңыз.',
       emailInvalid: 'Дұрыс email жазыңыз.',
@@ -163,15 +146,6 @@ export const translations = {
       password: 'Пароль',
       registerButton: 'Создать аккаунт',
       signInButton: 'Войти',
-      forgotLink: 'Забыли пароль?',
-      forgotTitle: 'Восстановление пароля',
-      sendLink: 'Отправить ссылку',
-      backToSignIn: 'Вернуться ко входу',
-      resetTitle: 'Новый пароль',
-      newPassword: 'Новый пароль',
-      confirmPassword: 'Повторите новый пароль',
-      saveNewPassword: 'Сохранить пароль',
-      requestNewLink: 'Запросить новую ссылку',
       wait: 'Подождите...'
     },
     planner: {
@@ -221,12 +195,6 @@ export const translations = {
       lessonFlow: 'Ход урока'
     },
     status: {
-      forgotIntro: 'Введите email, указанный при регистрации. Мы отправим ссылку для смены пароля.',
-      sendingLink: 'Отправляем ссылку...',
-      resetLinkSent: 'Если {email} зарегистрирован, на него отправлена ссылка. Она действует 30 минут.',
-      resetIntro: 'Введите новый пароль дважды.',
-      savingPassword: 'Сохраняем пароль...',
-      passwordUpdated: 'Пароль обновлён. Войдите с новым паролем.',
       checking: 'Проверяем аккаунт...',
       authIntro: 'Создайте аккаунт учителя или войдите, если он уже есть.',
       authRegister: 'Создайте аккаунт учителя.',
@@ -254,8 +222,6 @@ export const translations = {
       sessionFailed: 'Не удалось проверить аккаунт. {reason}'
     },
     errors: {
-      passwordMismatch: 'Пароли не совпадают.',
-      resetLinkInvalid: 'Ссылка недействительна, уже использована или устарела. Запросите новую.',
       firstNameInvalid: 'Введите имя до 50 символов.',
       lastNameInvalid: 'Введите фамилию до 50 символов.',
       emailInvalid: 'Введите корректный email.',
@@ -307,15 +273,6 @@ export const translations = {
       password: 'Password',
       registerButton: 'Create Account',
       signInButton: 'Sign In',
-      forgotLink: 'Forgot your password?',
-      forgotTitle: 'Reset your password',
-      sendLink: 'Send link',
-      backToSignIn: 'Back to sign in',
-      resetTitle: 'Set a new password',
-      newPassword: 'New password',
-      confirmPassword: 'Repeat the new password',
-      saveNewPassword: 'Save password',
-      requestNewLink: 'Request a new link',
       wait: 'Please wait...'
     },
     planner: {
@@ -362,12 +319,6 @@ export const translations = {
       lessonFlow: 'Lesson flow'
     },
     status: {
-      forgotIntro: 'Enter the email you registered with. We will send you a link to set a new password.',
-      sendingLink: 'Sending the link...',
-      resetLinkSent: 'If {email} is registered, a link has been sent to it. The link is valid for 30 minutes.',
-      resetIntro: 'Type your new password twice.',
-      savingPassword: 'Saving your password...',
-      passwordUpdated: 'Your password has been updated. Sign in with the new password.',
       checking: 'Checking your account...',
       authIntro: 'Create a teacher account, or sign in if you already have one.',
       authRegister: 'Create your teacher account.',
@@ -395,8 +346,6 @@ export const translations = {
       sessionFailed: 'Could not check your account. {reason}'
     },
     errors: {
-      passwordMismatch: 'The passwords do not match.',
-      resetLinkInvalid: 'This link is invalid, already used or expired. Request a new one.',
       firstNameInvalid: 'Enter a first name up to 50 characters.',
       lastNameInvalid: 'Enter a last name up to 50 characters.',
       emailInvalid: 'Enter a valid email address.',

@@ -15,11 +15,6 @@ services:
         value: "true"
       - key: NODE_ENV
         value: production
-      # Set APP_URL to your Render service URL after first deploy, e.g.
-      # https://teacher-assistant.onrender.com
-      # Required for password-reset email links.
-      - key: APP_URL
-        sync: false
 
 databases:
   - name: teacher-assistant-db

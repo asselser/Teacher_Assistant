@@ -2,16 +2,13 @@ Name_project: Teacher_Assistant(working title)
 Student: Shattyk Rahmetolla, Assel Sergazy
 # 👩‍🏫 Teacher Assistant
 
-**Teacher Assistant** is a web application for teacher accounts and multilingual short-term lesson planning (ҚМЖ). The implemented product covers account access, template-based plan generation, and saved-plan management. Presentation, worksheet, quiz, and classroom-game features are roadmap items, not currently available.
+**Teacher Assistant** is a web application for teacher accounts and multilingual short-term lesson planning (ҚМЖ). The implemented product covers account access, template-based plan generation, and saved-plan management.
 
 ### Implemented features
-- **Teacher accounts:** Registration, sign-in, sign-out, session refresh, and password reset by email link.
+- **Teacher accounts:** Registration, sign-in, sign-out, and session refresh.
 - **Lesson-plan generator:** Builds six structured stages in Kazakh, Russian, or English from the selected subject, grade, and topic.
 - **Saved plans:** Saves generated plans to PostgreSQL; teachers can list, open, and delete eligible drafts in **My plans**.
 - **Responsive interface:** React + Vite frontend with subject preferences and translated validation/status messages.
-
-### Planned features
-- Presentation and worksheet builders, quizzes, flashcards, matching games, student accounts, and lesson scheduling are not implemented yet.
 
 ### 📍 Жобаның қазіргі күйі (v0.3.0)
 
@@ -23,7 +20,6 @@ Student: Shattyk Rahmetolla, Assel Sergazy
 | Backend API (Node.js, PostgreSQL + Prisma) және JWT аутентификациясы (FR-07…FR-09) | ✅ Дайын |
 | Құпиясөзді email сілтемесі арқылы қалпына келтіру (FR-23, FR-24) | ✅ Дайын |
 | ҚМЖ-ны жасау кезінде сақтау, тізімдеу, көру және өшіру (FR-10, FR-13, FR-19) | ✅ API және интерфейс дайын |
-| Презентация, жұмыс парағы, викторина/ойындар және оқушы аккаунттары | 🗓 Жоспарда |
 
 **v0.3.0 нұсқасында не жасалды:**
 - [docs/specifications.md](./docs/specifications.md): мәселе мен шешім кеңістігі, 3 персона, MoSCoW басымдығы мен статусы бар FR-01…FR-24, сандық NFR-лар, трассалау матрицасы.
@@ -31,7 +27,6 @@ Student: Shattyk Rahmetolla, Assel Sergazy
 - PostgreSQL/Prisma негізіндегі Node.js API: тіркелу, кіру, шығу, 15 минуттық access token және HttpOnly cookie ішіндегі 7 күндік ауыспалы refresh token, 5 сәтсіз әрекеттен кейін аккаунтты бұғаттау.
 - Сабақ жоспары генерациямен бірге `lesson_plans` және `lesson_plan_modules` кестелеріне сақталады; тізім, мәлімет және өшіру маршруттары тек авторға қолжетімді.
 - Мұғалімнің пәні `subjects` және `teacher_subjects` кестелерінде сақталады.
-- Құпиясөзді қалпына келтіру: «Құпиясөзді ұмыттыңыз ба?» сілтемесі email-ге 30 минуттық бір реттік сілтеме жібереді (`password_reset_tokens` кестесі). SMTP бапталмаса, хат API консоліне шығады.
 
 **v0.2.0 нұсқасында не жасалды:**
 - 14 кестеден тұратын PostgreSQL 16 схемасы: мұғалімдер, пәндер, сыныптар, оқу мақсаттары, ҚМЖ және оның кезеңдері, сабақ кестесі, викториналар, флэш-карталар ([prisma/schema.prisma](./prisma/schema.prisma)).
@@ -40,7 +35,7 @@ Student: Shattyk Rahmetolla, Assel Sergazy
 - CHECK шектеулері бар SQL миграциясы және сынақ деректері (`prisma/migrations/`, `prisma/seed.sql`).
 - Алғашқы 3 кестелік ERD нормализацияланып, жаңа схемаға ауыстырылды. Ескі нұсқа [docs/legacy/](./docs/legacy/) папкасында сақталған.
 
-**Қолданба шегі:** генерацияланған жоспардың ағымдағы көрінісі браузер жаңартылғанда тазарады, бірақ сақталған нұсқасын «Менің жоспарларым» бөлімінен қайта ашуға болады. Жоғарыда аталған презентация, жұмыс парағы және оқу ойындары әзірге жоспар ретінде тұр.
+**Қолданба шегі:** генерацияланған жоспардың ағымдағы көрінісі браузер жаңартылғанда тазарады, бірақ сақталған нұсқасын «Менің жоспарларым» бөлімінен қайта ашуға болады.
 
 ### Frontend development
 
@@ -91,10 +86,9 @@ The API stores accounts, refresh tokens, each teacher's subjects, and generated 
 
 - The authentication rate limiter is in memory: it resets when the API restarts and is not shared across API processes. Behind the Vite proxy, development requests share the proxy's client address.
 - Lesson plans use fixed templates, not an AI model; generated content is not verified against curriculum standards.
-- Password reset is implemented, but email verification is not. Real reset emails require `SMTP_*`; without SMTP configuration, the reset link is printed in the API terminal.
-- The production deployment targets Render (`render.yaml`). After first deploy, set the `APP_URL` environment variable in the Render dashboard to the service URL so password-reset email links work correctly. The API binds to `0.0.0.0` only when Render sets the `PORT` variable; locally it stays on `127.0.0.1`.
+- The production deployment targets Render (`render.yaml`). The API binds to `0.0.0.0` only when Render sets the `PORT` variable; locally it stays on `127.0.0.1`.
 - `npm test` runs 21 Node.js unit tests for shared validation, rate limiting, access-token logic, lesson-plan service ownership, mocked API-client behavior, and translation-key parity. It does not include automated browser tests, route-level integration tests, or live PostgreSQL integration tests. `npm run build` checks the Vite production bundle.
-- The generated preview is held in browser memory and clears on refresh; reopen its persisted copy from **My plans**. Editing, publishing, curriculum-objective linking, scheduling, presentations, worksheets, quizzes, games, and student accounts are not implemented.
+- The generated preview is held in browser memory and clears on refresh; reopen its persisted copy from **My plans**.
 
 ### Repository map
 

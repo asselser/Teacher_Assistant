@@ -65,32 +65,6 @@ export function validateSignIn(input) {
   return { values, fieldErrors };
 }
 
-// `language` chooses the language of the reset email.
-export function validatePasswordResetRequest(input) {
-  const values = { email: readText(input.email).toLowerCase(), language: readText(input.language) };
-  const fieldErrors = {};
-
-  if (!emailPattern.test(values.email) || values.email.length > 120) fieldErrors.email = 'emailInvalid';
-  if (!supportedLanguages.includes(values.language)) fieldErrors.language = 'languageInvalid';
-
-  return { values, fieldErrors };
-}
-
-export function validatePasswordReset(input) {
-  const values = {
-    token: readText(input.token),
-    password: readPassword(input.password),
-    confirmPassword: readPassword(input.confirmPassword)
-  };
-  const fieldErrors = {};
-
-  if (!/^[A-Za-z0-9_-]{43}$/.test(values.token)) fieldErrors.token = 'resetLinkInvalid';
-  if (!isValidNewPassword(values.password)) fieldErrors.password = 'passwordInvalid';
-  else if (values.confirmPassword !== values.password) fieldErrors.confirmPassword = 'passwordMismatch';
-
-  return { values, fieldErrors };
-}
-
 export function validateLessonRequest(input) {
   const { value: subject, error: subjectError } = validateSubjectInput(input.subject);
   const values = {
