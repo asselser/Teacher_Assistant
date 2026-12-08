@@ -4,7 +4,7 @@ import { prisma, isUniqueViolation } from './prisma.js';
 import { RequestError } from './http.js';
 import { issueAccessToken, issueRefreshToken, revokeRefreshToken, rotateRefreshToken } from './tokenService.js';
 
-export const bcryptCost = 12;
+const bcryptCost = 12;
 const maxFailedAttempts = 5;
 const failureWindowMs = 15 * 60 * 1000;
 const lockDurationMs = 15 * 60 * 1000;

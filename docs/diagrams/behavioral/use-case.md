@@ -10,9 +10,9 @@ Mermaid has no native use-case diagram type, so the diagrams are drawn as flowch
 - Dashed arrows labelled «include» / «extend» follow UML direction: an include arrow points from the base use case to the included one, and an extend arrow points from the extension to the base use case.
 - Green use cases are **Implemented**. Dashed-border use cases are **Planned (v0.3+)**.
 
-One diagram with all 16 use cases did not lay out legibly in Mermaid, so the model is shown as **three views of the same system**. A use case that appears in two views (UC-05) is the same use case.
+One diagram with all 14 use cases did not lay out legibly in Mermaid, so the model is shown as **three views of the same system**. A use case that appears in two views (UC-05) is the same use case.
 
-v0.5 narrowed the scope to the ҚМЖ: the quiz, flashcard and class-game use cases (UC-13, UC-14, UC-15, UC-18), the Student actor and the former Diagram D were removed. The remaining use cases keep their numbers.
+v0.5 narrowed the scope to the ҚМЖ: the quiz, flashcard and class-game use cases (UC-13, UC-14, UC-15, UC-18), the Student actor and the former Diagram D were removed. The remaining use cases keep their numbers. v0.6 removed password reset: UC-19 Request Password Reset, UC-20 Set New Password and the Email service actor.
 
 ## Diagram A: Generate and save a lesson plan
 
@@ -88,38 +88,29 @@ flowchart TB
         UC04(["UC-04 Register Account"])
         UC05(["UC-05 Authenticate (Log In)"])
         UC06(["UC-06 Log Out"])
-        UC19(["UC-19 Request Password Reset"])
-        UC20(["UC-20 Set New Password"])
         UC16(["UC-16 Review Published Plans"])
     end
-    Mail["✉️ Email service (SMTP)<br/>(API console without SMTP)"]
 
     Teacher --- UC04
     Teacher --- UC05
     Teacher --- UC06
-    Teacher --- UC19
-    Teacher --- UC20
     UC05 --- Admin
     UC06 --- Admin
-    UC19 --- Admin
-    UC20 --- Admin
     UC16 --- Admin
-    UC19 --- Mail
 
     UC16 -.->|"#lt;#lt;include#gt;#gt;"| UC05
-    UC20 -.->|"#lt;#lt;extend#gt;#gt;"| UC19
 
     classDef implemented fill:#dcfce7,stroke:#15803d,stroke-width:2px,color:#14532d
     classDef planned fill:#ffffff,stroke:#64748b,stroke-width:1.5px,stroke-dasharray:6 4,color:#1e293b
     classDef actor fill:#e0e7ff,stroke:#3730a3,color:#1e1b4b
-    class UC04,UC05,UC06,UC19,UC20 implemented
+    class UC04,UC05,UC06 implemented
     class UC16 planned
-    class Teacher,Admin,Mail actor
+    class Teacher,Admin actor
 ```
 
 **Reading notes**
 
-- Totals across the three views: 4 actors (Teacher, Admin, External content service, Email service), 16 use cases, 4 «include» relationships (UC-01→UC-02, UC-01→UC-07, UC-07→UC-05, UC-16→UC-05) and 3 «extend» relationships (UC-03→UC-01, UC-11→UC-07, UC-20→UC-19).
+- Totals across the three views: 3 actors (Teacher, Admin, External content service), 14 use cases, 4 «include» relationships (UC-01→UC-02, UC-01→UC-07, UC-07→UC-05, UC-16→UC-05) and 2 «extend» relationships (UC-03→UC-01, UC-11→UC-07).
 - Every planned Teacher and Admin use case has the precondition "actor is authenticated". The «include» to UC-05 is drawn only for UC-07 and UC-16, so the views stay readable. The tables below state the precondition for every use case.
 - The External service is a secondary actor: the system calls it, it never starts a use case.
 
@@ -307,32 +298,6 @@ flowchart TB
 | Includes / Extends | none |
 | Related FRs | FR-19 |
 
-### UC-19 Request Password Reset: Implemented
-
-| Field | Value |
-| --- | --- |
-| Actor(s) | Teacher, Admin; Email service (secondary) |
-| Preconditions | The session is Anonymous. |
-| Trigger | The user presses **Forgot your password?** on the sign-in form. |
-| Main flow | 1. The UI shows a form with one email field (pre-filled from the sign-in form). 2. The user submits it, and the UI validates the email format. 3. The UI sends `POST /api/auth/password/forgot` with `{ email, language }`. 4. For a registered active account, the server stores the SHA-256 hash of a new random token (valid 30 minutes) in `password_reset_tokens` and marks the user's older unused links as used. 5. The server sends an email in the chosen language with the link `<APP_URL>/#reset=<token>`. 6. The server returns `202`, and the UI says "If <email> is registered, a link has been sent to it." |
-| Alternative / exception flows | 2a. Invalid email format: field-level error, no request. 4a. Unknown or inactive email: nothing is stored or sent, but the response is the same `202`. 4b. A link was sent less than 60 seconds ago: no new link, same `202`. 5a. `SMTP_HOST` is not set: the email is printed in the API console instead. 3a. More than 100 requests/min from one address: `429`. |
-| Postconditions | At most one unused, unexpired reset link exists for the account. |
-| Includes / Extends | Extended by UC-20 |
-| Related FRs | FR-23 |
-
-### UC-20 Set New Password: Implemented
-
-| Field | Value |
-| --- | --- |
-| Actor(s) | Teacher, Admin |
-| Preconditions | The user opened a reset link from UC-19. |
-| Trigger | The page loads with `#reset=<token>` in the address. |
-| Main flow | 1. The UI shows the new-password form (new password and its repetition). 2. The user submits it, and the UI checks the password rule (FR-07) and that both fields match. 3. The UI sends `POST /api/auth/password/reset` with `{ token, password, confirmPassword }`. 4. In one transaction the server marks the link used, stores the new bcrypt hash, clears the login lockout and revokes all refresh tokens of the user. 5. The server returns `204`. 6. The UI removes the token from the address and shows the sign-in form with "Your password has been updated." |
-| Alternative / exception flows | 2a. Invalid or mismatched password: field-level error, no request. 4a. Unknown, used or expired link: `400 resetLinkInvalid`; the UI disables the form and offers **Request a new link** (UC-19). |
-| Postconditions | The old password and every earlier session no longer work. The session state is LoggedOut. |
-| Includes / Extends | Extends UC-19 |
-| Related FRs | FR-24 |
-
 ## Notes / Traceability
 
 | Use case | FRs | Status | Other diagrams |
@@ -351,7 +316,5 @@ flowchart TB
 | UC-12 | FR-15 | Planned (v0.3+) | [state-machine](./state-machine.md) |
 | UC-16 | FR-18 | Planned (v0.3+) | [state-machine](./state-machine.md) |
 | UC-17 | FR-19 | Implemented | [state-machine](./state-machine.md) |
-| UC-19 | FR-23 | Implemented | [state-machine](./state-machine.md) (session), [sequence](../structural/sequence.md) (password reset) |
-| UC-20 | FR-24 | Implemented | [state-machine](./state-machine.md) (session), [sequence](../structural/sequence.md) (password reset) |
 
-Coverage check: FR-01 to FR-15, FR-18, FR-19, FR-23 and FR-24 each appear in at least one use case, and all 16 use cases appear in the SRS traceability matrix (specifications.md §8). FR-16, FR-17 and FR-20 were withdrawn in v0.5.
+Coverage check: FR-01 to FR-15, FR-18 and FR-19 each appear in at least one use case, and all 14 use cases appear in the SRS traceability matrix (specifications.md §8). FR-16, FR-17 and FR-20 were withdrawn in v0.5, FR-23 and FR-24 in v0.6.

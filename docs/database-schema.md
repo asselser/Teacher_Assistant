@@ -27,13 +27,15 @@ The schema covers these domain areas:
 | --- | --- |
 | Identity and reference data | `users`, `subjects`, `teacher_subjects`, `class_groups`, `learning_objectives` |
 | Lesson planning | `lesson_plans`, `lesson_plan_objectives`, `lesson_plan_modules`, `class_lessons` |
-| Accounts and sessions (v0.3) | `refresh_tokens`, `password_reset_tokens` |
+| Accounts and sessions (v0.3) | `refresh_tokens` |
 
 **Out of scope:** presentations, worksheets, quizzes, flashcards and other games, and student
 accounts. The v0.2.0 design had five assessment tables (`quizzes`, `quiz_questions`,
 `question_options`, `flashcard_decks`, `flashcards`). The application never used them, and the
 project scope was narrowed to the ҚМЖ, so migration `20261209000000_remove_quizzes_flashcards`
-drops them (v0.5, see 6.2.4). The schema now has 11 tables.
+drops them (v0.5, see 6.2.4). Password reset by email link (v0.3 table
+`password_reset_tokens`) was removed from the scope in v0.6, and migration
+`20261210000000_remove_password_reset` drops that table (see 6.2.5). The schema now has 10 tables.
 
 ### Conventions
 
@@ -54,10 +56,10 @@ drops them (v0.5, see 6.2.4). The schema now has 11 tables.
 
 ![Teacher Assistant ERD](./erd.png)
 
-> **v0.5:** all three artefacts (`erd.svg`, `erd.png`, `erd.pdf`) are v0.5.0 and show the full
-> current schema of 11 tables, including the three login-throttling columns on `users`,
-> `refresh_tokens` (R19), `password_reset_tokens` (R20), and generated objective text in
-> `lesson_plan_modules`. The quiz and flashcard tables (R12 to R18) are no longer drawn.
+> **v0.6:** all three artefacts (`erd.svg`, `erd.png`, `erd.pdf`) are v0.6.0 and show the full
+> current schema of 10 tables, including the three login-throttling columns on `users`,
+> `refresh_tokens` (R19), and generated objective text in `lesson_plan_modules`. The quiz and
+> flashcard tables (R12 to R18) and `password_reset_tokens` (R20) are no longer drawn.
 
 How to read the diagram:
 
@@ -211,20 +213,6 @@ One row per issued refresh token (FR-08, FR-09, NFR-S2). Only a hash of the toke
 | `replaced_by_id` | `UUID` | NULL | The token issued when this one was rotated (audit trail; not a FK). |
 | `created_at` | `TIMESTAMPTZ(6)` | NOT NULL, default `now()` | Issue time. |
 
-### 3.11 `password_reset_tokens` (v0.3)
-
-One row per emailed password reset link (FR-23, FR-24). Only a hash of the token is stored, so
-a database leak does not expose working links.
-
-| Column | SQL type | Constraints | Description |
-| --- | --- | --- | --- |
-| `id` | `UUID` | PK, default `gen_random_uuid()` | Surrogate identifier. |
-| `user_id` | `UUID` | NOT NULL, FK → `users.id` ON DELETE CASCADE, B-Tree index (`user_id`, `created_at`) | Account the link resets. |
-| `token_hash` | `CHAR(64)` | NOT NULL, UNIQUE, CHECK `password_reset_tokens_token_hash_format_chk` (64 lowercase hex) | SHA-256 of the random 32-byte token in the emailed link. |
-| `expires_at` | `TIMESTAMPTZ(6)` | NOT NULL, CHECK `password_reset_tokens_expiry_after_creation_chk` (`> created_at`) | Issue time + 30 minutes. |
-| `used_at` | `TIMESTAMPTZ(6)` | NULL, CHECK `password_reset_tokens_used_after_creation_chk` (`IS NULL OR >= created_at`) | Set when the link sets a new password, or when a newer link replaces it. A link with `used_at` is no longer accepted. |
-| `created_at` | `TIMESTAMPTZ(6)` | NOT NULL, default `now()` | Issue time; also used for the 60-second resend limit. |
-
 ---
 
 ## 4. Relationships, Cardinality and Referential Integrity
@@ -249,7 +237,6 @@ matters.
 | R10 | `lesson_plans` | `class_lessons` | 1 : 0..N | `lesson_plan_id` | RESTRICT | A plan that has been taught is history. Archive it instead. |
 | R11 | `class_groups` | `class_lessons` | 1 : 0..N | `class_group_id` | CASCADE | Removing a class removes its timetable. |
 | R19 | `users` | `refresh_tokens` | 1 : 0..N | `user_id` | CASCADE | Sessions belong to the user (v0.3). |
-| R20 | `users` | `password_reset_tokens` | 1 : 0..N | `user_id` | CASCADE | Reset links belong to the user (v0.3). |
 
 ### 4.2 Many-to-many relationships and their junction entities
 
@@ -314,7 +301,7 @@ It had four defects:
 | `tblClass` is keyed by `UserID`, but `ClassName` is determined by `ClassID`: `UserID → ClassID → ClassName` is a **transitive dependency**. A teacher could also have only one class. | 3NF | Classes became an entity of their own, `class_groups (id PK, teacher_id FK, name, grade_level, academic_year)`. Every non-key attribute now depends only on `class_groups.id`. |
 | `tblUser.Subject` is a single text value. A teacher with two subjects needs either duplicated user rows (update anomaly) or a comma list (repeating group). | 1NF / 3NF | Subjects were extracted to `subjects`. The relationship was resolved with the junction `teacher_subjects (user_id, subject_id)`. |
 | `tblDate (Year, Month, Day)` is keyed by `UserID`, so a date describes a *teacher*, which is meaningless, and only one date per teacher is possible. The three integer columns also allow invalid dates such as 31 February. | Wrong dependency / domain integrity | The date belongs to the *delivery of a lesson*. It became `class_lessons.scheduled_on DATE` on the dated junction between `lesson_plans` and `class_groups`. |
-| No foreign keys were declared in the diagram, and the relationship ends had no cardinality. | Referential integrity | All relationships (R1 to R11 and R19, R20 in the current schema) have explicit FKs, `ON DELETE` rules and Crow's Foot cardinalities. |
+| No foreign keys were declared in the diagram, and the relationship ends had no cardinality. | Referential integrity | All relationships (R1 to R11 and R19 in the current schema) have explicit FKs, `ON DELETE` rules and Crow's Foot cardinalities. |
 
 #### Eliminating partial dependencies (2NF)
 
@@ -348,7 +335,6 @@ the unique keys of child tables.
 | `subjects` | `id`, `code`, `name` | candidate keys only | ✓ |
 | `teacher_subjects` | (`user_id`, `subject_id`) | key → `assigned_at` | ✓ |
 | `refresh_tokens` (v0.3) | `id`, `token_hash` | `id → all`, `token_hash → all` (both candidate keys) | ✓ |
-| `password_reset_tokens` (v0.3) | `id`, `token_hash` | `id → all`, `token_hash → all` (both candidate keys) | ✓ |
 | `class_groups` | `id`, (`teacher_id`, `name`, `academic_year`) | key → `grade_level`, `student_count`, `created_at` | ✓ |
 | `learning_objectives` | `id`, (`subject_id`, `code`) | key → `grade_level`, `description` | ✓ |
 | `lesson_plans` | `id` | `id → author_id, subject_id, topic, grade_level, …` | ✓ |
@@ -419,9 +405,8 @@ Every FK in this schema is therefore covered by a B-Tree index, either a dedicat
 | `learning_objectives_subject_id_code_key` (unique) | (`subject_id`, `code`) | `subject_id` | Lookup by curriculum code when importing objectives. |
 | `learning_objectives_subject_id_grade_level_idx` | (`subject_id`, `grade_level`) | `subject_id` | W5 objective picker. |
 | `users_email_key`, `subjects_code_key`, `subjects_name_key` (unique) | single column | n/a | Login lookup, and reference-data lookups. |
-| `refresh_tokens_user_id_idx` (v0.3) | (`user_id`) | `user_id` | Revoking all sessions of a user (reuse detection, password reset) and the CASCADE on user delete. |
-| `password_reset_tokens_user_id_created_at_idx` (v0.3) | (`user_id`, `created_at`) | `user_id` | Newest link of a user (60-second resend limit), spending older links, and the CASCADE on user delete. |
-| `refresh_tokens_token_hash_key`, `password_reset_tokens_token_hash_key` (unique, v0.3) | single column | n/a | Looking up a presented token by its hash. |
+| `refresh_tokens_user_id_idx` (v0.3) | (`user_id`) | `user_id` | Revoking all sessions of a user (reuse detection) and the CASCADE on user delete. |
+| `refresh_tokens_token_hash_key` (unique, v0.3) | single column | n/a | Looking up a presented token by its hash. |
 
 **Deliberately not indexed:**
 
@@ -503,7 +488,7 @@ npm run db:seed             # loads prisma/seed.sql
   `423`, the counter resetting after the lock, refresh-token rotation and reuse detection
   (`revoked_at`, `replaced_by_id`), logout revocation, and a 7-day-old token returning `401`.
 
-### 6.2.2 Verification of the password reset migration (2026-11-30)
+### 6.2.2 Verification of the password reset migration (2026-11-30; table removed in v0.6)
 
 - `prisma migrate diff` from the live v0.3 database to the updated schema generated the
   table/index/FK part of `20261130000000_password_reset`; the three CHECK constraints were
@@ -535,17 +520,26 @@ npm run db:seed             # loads prisma/seed.sql
 - `prisma migrate diff` from the migrations to `prisma/schema.prisma` reports no difference, and
   `npm run db:validate` passes.
 
+### 6.2.5 Removal of password reset (2026-12-10, v0.6)
+
+- Password reset by email link (FR-23, FR-24) was removed from the product. Migration
+  `20261210000000_remove_password_reset` drops `password_reset_tokens`; its indexes, foreign key
+  and CHECK constraints are dropped with it. The API routes `/api/auth/password/forgot` and
+  `/api/auth/password/reset`, `passwordResetService.js`, `mailer.js` and the `nodemailer`
+  dependency were removed too.
+- All migrations apply to an empty PostgreSQL 16 database and leave 10 tables.
+  `prisma migrate diff` from the migrations to `prisma/schema.prisma` reports no difference.
+
 ### 6.3 Known limitations
 
-- The API reads and writes `users`, `refresh_tokens`, `password_reset_tokens`, `subjects` and
+- The API reads and writes `users`, `refresh_tokens`, `subjects` and
   `teacher_subjects`, and saves generated lesson plans and their modules in `lesson_plans` and
   `lesson_plan_modules`. The plan list, detail and delete API endpoints are scoped to the author.
 - Business rules 1–3 in 4.3 concern plans and objectives and are not implemented yet.
   For rule 4, the API refuses sign-in, token refresh and authenticated requests when
   `is_active = false`; there is no deactivation endpoint yet.
-- After a password reset, access tokens already issued on other devices stay valid until they
-  expire (at most 15 minutes), because access tokens are not stored; their refresh tokens are
-  revoked at once.
+- There is no password reset: a teacher who forgets the password cannot recover the account
+  from the application.
 - The seed's `password_hash` values are placeholders and cannot be used to sign in.
 - Presentations, worksheets, quizzes, flashcards and student accounts are out of the project
   scope (see Section 1).

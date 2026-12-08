@@ -1,13 +1,12 @@
 # Sequence Diagrams
 
-Sequence diagrams show the order of messages between objects for one scenario. This document has four:
+Sequence diagrams show the order of messages between objects for one scenario. This document has three:
 
 1. **SEQ-1: Teacher generates and saves a lesson plan** (`POST /api/lesson-plans/generate`), with validation and persistence.
 2. **SEQ-2: Teacher logs in** (`POST /api/auth/login`), with lockout.
-3. **SEQ-3: Teacher resets a forgotten password** (`POST /api/auth/password/forgot`, then `POST /api/auth/password/reset`).
-4. **SEQ-4: Teacher lists, reads and deletes owned plans** (`GET /api/lesson-plans`, `GET /api/lesson-plans/{id}`, `DELETE /api/lesson-plans/{id}`).
+3. **SEQ-3: Teacher lists, reads and deletes owned plans** (`GET /api/lesson-plans`, `GET /api/lesson-plans/{id}`, `DELETE /api/lesson-plans/{id}`).
 
-**Status:** All four sequences describe implemented API routes. The frontend refreshes once on `401` and provides the saved-plan list, detail and confirmed-delete views. Endpoints and status codes match the SRS API table ([specifications.md §7.1](../../specifications.md#71-rest-api-surface-implemented-and-planned)) and the [activity diagram](../behavioral/activity.md).
+**Status:** All three sequences describe implemented API routes. The frontend refreshes once on `401` and provides the saved-plan list, detail and confirmed-delete views. Endpoints and status codes match the SRS API table ([specifications.md §7.1](../../specifications.md#71-rest-api-surface-implemented-and-planned)) and the [activity diagram](../behavioral/activity.md).
 
 ## SEQ-1: Teacher generates and saves a lesson plan
 
@@ -135,60 +134,7 @@ sequenceDiagram
     deactivate UI
 ```
 
-## SEQ-3: Teacher resets a forgotten password
-
-```mermaid
-sequenceDiagram
-    autonumber
-    actor Teacher
-    participant UI as React UI
-    participant GW as API Gateway
-    participant ResetSvc as PasswordResetService
-    participant Mail as Mailer (SMTP or console)
-    participant DB as PostgreSQL
-
-    Teacher->>UI: Press "Forgot your password?", enter email
-    activate UI
-    UI->>GW: POST /api/auth/password/forgot {email, language}
-    activate GW
-    GW->>ResetSvc: requestPasswordReset(email, language)
-    activate ResetSvc
-    ResetSvc->>DB: SELECT user by email
-    opt active user and no link in the last 60 s
-        ResetSvc->>DB: UPDATE older unused links SET used_at, INSERT password_reset_tokens (hash, expires +30 min)
-        ResetSvc-)Mail: sendPasswordResetEmail(link = APP_URL/#reset=token)
-    end
-    ResetSvc-->>GW: done
-    deactivate ResetSvc
-    GW-->>UI: 202 Accepted (same for unknown emails)
-    UI-->>Teacher: Live region "If <email> is registered, a link has been sent to it."
-    deactivate GW
-    deactivate UI
-
-    Mail-->>Teacher: Email with the reset link
-    Teacher->>UI: Open link, type new password twice
-    activate UI
-    UI->>GW: POST /api/auth/password/reset {token, password, confirmPassword}
-    activate GW
-    GW->>ResetSvc: resetPassword(token, password)
-    activate ResetSvc
-    ResetSvc->>DB: SELECT password_reset_tokens by token hash
-    alt link unknown, used or expired
-        ResetSvc-->>GW: ResetLinkInvalid
-        GW-->>UI: 400 resetLinkInvalid
-        UI-->>Teacher: Live region "This link is invalid, already used or expired." and "Request a new link"
-    else link valid
-        ResetSvc->>DB: BEGIN, mark link used, UPDATE users (password_hash, clear lockout), revoke refresh_tokens, COMMIT
-        ResetSvc-->>GW: done
-        deactivate ResetSvc
-        GW-->>UI: 204 No Content (refresh cookie cleared)
-        UI-->>Teacher: Sign-in form with "Your password has been updated."
-    end
-    deactivate GW
-    deactivate UI
-```
-
-## SEQ-4: Teacher lists, reads and deletes owned plans
+## SEQ-3: Teacher lists, reads and deletes owned plans
 
 Precondition: the teacher is authenticated. Every query uses the caller's `authorId`; a different teacher's plan is indistinguishable from a missing plan.
 
@@ -260,7 +206,6 @@ sequenceDiagram
 | `400` shared request / UUID validation | FR-02, FR-03, FR-10, FR-13 | Implemented |
 | `409` for non-draft or scheduled deletion | FR-19 | Implemented |
 | SEQ-2 `POST /api/auth/login`, `423` lockout | FR-08, NFR-S1, NFR-S5, UC-05 | Implemented (v0.3 migration `20261126000000_auth_sessions`) |
-| SEQ-3 `POST /api/auth/password/forgot` → `202`, `POST /api/auth/password/reset` → `204` / `400` | FR-23, FR-24, NFR-S1, UC-19, UC-20 | Implemented (migration `20261130000000_password_reset`) |
 
 - Participants match the [class diagram](./class-diagram.md): `AuthMiddleware`, `AuthService` and `LessonPlanService` are the same classes. The API Gateway is the HTTP layer that hosts `AuthMiddleware`. `LessonPlanRepository` is folded into the `LessonPlanService` → PostgreSQL messages to keep the diagrams readable.
 - PostgreSQL error codes: `23514` check_violation, `23505` unique_violation, `23503` foreign_key_violation (the last one is used by delete, FR-19).

@@ -53,14 +53,6 @@ classDiagram
         -UUID replacedById
         -DateTime createdAt
     }
-    class PasswordResetToken {
-        -UUID id
-        -UUID userId
-        -String tokenHash
-        -DateTime expiresAt
-        -DateTime usedAt
-        -DateTime createdAt
-    }
     class Subject {
         -int id
         -String code
@@ -132,7 +124,6 @@ classDiagram
     }
 
     User "1" *-- "0..*" RefreshToken : signs in with
-    User "1" *-- "0..*" PasswordResetToken : recovers with
     User "1" *-- "0..*" TeacherSubject : teaches
     Subject "1" --> "0..*" TeacherSubject : taught by
     User "1" *-- "0..*" ClassGroup : owns
@@ -202,17 +193,6 @@ classDiagram
         +String refreshToken
         +DateTime accessExpiresAt
     }
-    class PasswordResetService {
-        <<service>>
-        -int linkLifetimeMs
-        -int resendIntervalMs
-        +requestPasswordReset(email: String, language: String) void
-        +resetPassword(token: String, password: String) void
-    }
-    class Mailer {
-        <<client>>
-        +sendPasswordResetEmail(to: String, firstName: String, link: String, language: String) void
-    }
     class LessonPlanService {
         <<service>>
         +createGenerated(authorId: UUID, input: CreateLessonPlanInput) LessonPlan
@@ -262,9 +242,6 @@ classDiagram
     AuthService ..> TokenService : issues via
     AuthService ..> User : loads
     TokenService ..> TokenPair : creates
-    PasswordResetService ..> Mailer : emails link via
-    PasswordResetService ..> User : sets password of
-    PasswordResetService ..> TokenService : revokes sessions like
     LessonPlanService ..> LessonPlanGenerator : delegates generation
     LessonPlanService ..> LessonPlanRepository : persists via
     LessonPlanService ..> AuthContext : authorises with
@@ -282,7 +259,7 @@ The relationship kind follows the foreign key's `ON DELETE` rule in the migratio
 
 | Kind | Mermaid | Used for | FK rule | Reason |
 | --- | --- | --- | --- | --- |
-| **Composition** (filled diamond) | `*--` | LessonPlan → LessonPlanModule, LessonPlan → LessonPlanObjective, ClassGroup → ClassLesson, User → ClassGroup, User → TeacherSubject, User → RefreshToken, User → PasswordResetToken | `ON DELETE CASCADE` | The part cannot exist without the whole and is deleted with it. |
+| **Composition** (filled diamond) | `*--` | LessonPlan → LessonPlanModule, LessonPlan → LessonPlanObjective, ClassGroup → ClassLesson, User → ClassGroup, User → TeacherSubject, User → RefreshToken | `ON DELETE CASCADE` | The part cannot exist without the whole and is deleted with it. |
 | **Association** (arrow) | `-->` | User → LessonPlan, Subject → LessonPlan / LearningObjective / TeacherSubject, LearningObjective → LessonPlanObjective, LessonPlan → ClassLesson | `ON DELETE RESTRICT` | Independent lifecycles: the referenced object must not be deleted while it is in use. |
 | **Dependency** (dashed) | `..>` | Entities → enums, and every service arrow in View 2 | none | Uses the type, but does not own a reference to it. |
 
@@ -292,7 +269,6 @@ The relationship kind follows the foreign key's `ON DELETE` rule in the migratio
 | --- | --- | --- |
 | User → LessonPlan | `1` to `0..*` | `LessonPlan.authorId String` (required) + `User.lessonPlans LessonPlan[]` |
 | User → RefreshToken | `1` to `0..*` | `RefreshToken.userId String` (required) + `User.refreshTokens RefreshToken[]` |
-| User → PasswordResetToken | `1` to `0..*` | `PasswordResetToken.userId String` (required) + `User.passwordResetTokens PasswordResetToken[]` |
 | LessonPlan → LessonPlanModule | `1` to `1..*` | required `lessonPlanId`. The minimum of 1 is a business rule (FR-10, state-machine guard T1). |
 | LessonPlan ↔ LearningObjective | N:M through `LessonPlanObjective` | `@@id([lessonPlanId, objectiveId])` |
 | LessonPlan ↔ ClassGroup | N:M through `ClassLesson` | `@@unique([classGroupId, scheduledOn, lessonPlanId])` |
@@ -303,6 +279,6 @@ The relationship kind follows the foreign key's `ON DELETE` rule in the migratio
 - **Enums.** `UserRole` and `LessonPlanStatus` are stored as `VARCHAR` with CHECK constraints (`users_role_chk`, `lesson_plans_status_chk`), not as PostgreSQL enums. Their values are identical to the enum literals here.
 - **State machine.** `LessonPlan.publish()`, `unpublish()`, `archive(actor)` and `restore()` implement transitions T4, T6, T7 and T8 from the [state machine](../behavioral/state-machine.md). `canPublish()` is the T4 guard.
 - **Supporting types.** View 2 names some types without drawing them: `Request`, `Response`, `Handler`, `TokenStore`, `PrismaClient`, `ContentItem`, `CreateLessonPlanInput`, `UpdateLessonPlanInput`, `DomainError`, `UserRepository` and `PasswordHasher`. They are framework or DTO types, left out to keep the diagram readable.
-- **v0.3 additions.** View 1 includes the session fields on `User` and the `RefreshToken` class from migration `20261126000000_auth_sessions`, and the `PasswordResetToken` class from migration `20261130000000_password_reset` (FR-23, FR-24). Both are composed into `User` because their rows are deleted with the user (`ON DELETE CASCADE`).
+- **v0.3 additions.** View 1 includes the session fields on `User` and the `RefreshToken` class from migration `20261126000000_auth_sessions`. It is composed into `User` because its rows are deleted with the user (`ON DELETE CASCADE`). The v0.3 `PasswordResetToken` class was removed in v0.6 together with password reset.
 - **v0.5 scope.** The quiz and flashcard classes (`Quiz`, `QuizQuestion`, `QuestionOption`, `FlashcardDeck`, `Flashcard`), the `QuestionType` enumeration and the aggregation relationships to them were removed together with their tables (migration `20261209000000_remove_quizzes_flashcards`). No relationship uses aggregation any more.
-- Traceability: View 1 implements DM-01 to DM-04 in UML form. View 2 covers FR-01 to FR-19, FR-23 and FR-24 through the use cases listed in [crc-cards.md](./crc-cards.md#notes--traceability).
+- Traceability: View 1 implements DM-01 to DM-04 in UML form. View 2 covers FR-01 to FR-19 through the use cases listed in [crc-cards.md](./crc-cards.md#notes--traceability).

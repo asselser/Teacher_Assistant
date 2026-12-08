@@ -90,22 +90,6 @@ CRC (Class, Responsibilities, Collaborators) cards list what each class knows an
 
 *Single responsibility:* token lifecycle. Status: **Implemented** (`server/tokenService.js`: HS256 JWT; refresh tokens stored as SHA-256 hashes in `refresh_tokens`, rotated on use, reuse revokes the user's tokens).
 
-### PasswordResetService
-
-| Class | Responsibilities | Collaborators |
-| --- | --- | --- |
-| **PasswordResetService** | Create a one-time reset link (random token, SHA-256 hash stored, valid 30 min) for an active account and spend older unused links. Answer the same way for unknown emails. Limit to one email per minute per account. With a valid link, store the new bcrypt hash, clear the lockout, mark the link used and revoke all refresh tokens in one transaction. | PasswordResetTokenStore (`password_reset_tokens`), UserRepository, PasswordHasher, Mailer |
-
-*Single responsibility:* recovering account access. *Split:* it is kept out of **AuthService** because reset links change for different reasons (email delivery, link lifetime) than sign-in policy. Status: **Implemented** (`server/passwordResetService.js`).
-
-### Mailer
-
-| Class | Responsibilities | Collaborators |
-| --- | --- | --- |
-| **Mailer** | Compose the reset email in Kazakh, Russian or English and send it through SMTP; print it to the API console when SMTP is not configured. | SMTP server (`nodemailer`) |
-
-*Single responsibility:* email delivery. Status: **Implemented** (`server/mailer.js`).
-
 ### LessonPlanService
 
 | Class | Responsibilities | Collaborators |
@@ -151,7 +135,6 @@ CRC (Class, Responsibilities, Collaborators) cards list what each class knows an
 | Class | Use cases | FRs |
 | --- | --- | --- |
 | User, AuthService, TokenService, AuthMiddleware | UC-04, UC-05, UC-06, UC-16 | FR-07, FR-08, FR-09, FR-18 |
-| PasswordResetService, Mailer | UC-19, UC-20 | FR-23, FR-24 |
 | LessonPlan, LessonPlanModule, LessonPlanService, LessonPlanRepository | UC-07, UC-08, UC-09, UC-10, UC-17 | FR-10, FR-11, FR-12, FR-13, FR-19 |
 | LessonPlanGenerator, ContentServiceClient, ApiClient | UC-01, UC-02, UC-03 | FR-01 to FR-06 |
 | LearningObjective, Subject | UC-11 | FR-14 |

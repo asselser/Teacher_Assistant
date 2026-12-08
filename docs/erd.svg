@@ -326,7 +326,7 @@
 <text class="type" x="1072" y="854" text-anchor="end">SMALLINT</text>
 <line stroke="#1f3a5f" x1="790" y1="720" x2="1080" y2="720"/>
 <rect class="legend" x="50" y="690" width="290" height="236" rx="4"/>
-<text class="lh" x="62" y="714">Teacher Assistant ERD · v0.5.0</text>
+<text class="lh" x="62" y="714">Teacher Assistant ERD · v0.6.0</text>
 <text class="lt" x="62" y="732">PostgreSQL 16 · Crow's Foot notation</text>
 <line class="rel" x1="64" y1="756" x2="124" y2="756"/>
 <line class="mark" x1="115" y1="748" x2="115" y2="764"/>
@@ -363,16 +363,6 @@
 <line class="mark" x1="1504" y1="118" x2="1520" y2="109"/>
 <circle class="ring" cx="1497" cy="118" r="5"/>
 <text class="card" x="1490" y="135" text-anchor="middle">0..N</text>
-<!-- R20: users (1) ——— password_reset_tokens (0..N) -->
-<polyline class="rel" points="1080,315 1512,315 1512,330 1520,330"/>
-<line class="mark" x1="1089" y1="323" x2="1089" y2="307"/>
-<line class="mark" x1="1095" y1="323" x2="1095" y2="307"/>
-<text class="card" x="1110" y="304" text-anchor="middle">1</text>
-<line class="mark" x1="1504" y1="330" x2="1520" y2="339"/>
-<line class="mark" x1="1504" y1="330" x2="1520" y2="330"/>
-<line class="mark" x1="1504" y1="330" x2="1520" y2="321"/>
-<circle class="ring" cx="1497" cy="330" r="5"/>
-<text class="card" x="1490" y="347" text-anchor="middle">0..N</text>
 <!-- refresh_tokens table -->
 <rect class="box" x="1520" y="70" width="290" height="170" rx="4"/>
 <path class="head" d="M1520 100 V74 Q1520 70 1524 70 H1806 Q1810 70 1810 74 V100 Z"/>
@@ -400,28 +390,4 @@
 <text class="col" x="1572" y="234">created_at</text>
 <text class="type" x="1802" y="234" text-anchor="end">TIMESTAMPTZ</text>
 <line stroke="#1f3a5f" x1="1520" y1="100" x2="1810" y2="100"/>
-<!-- password_reset_tokens table -->
-<rect class="box" x="1520" y="280" width="290" height="150" rx="4"/>
-<path class="head" d="M1520 310 V284 Q1520 280 1524 280 H1806 Q1810 280 1810 284 V310 Z"/>
-<text class="title" x="1665" y="300" text-anchor="middle">password_reset_tokens</text>
-<rect class="pkrow" x="1521" y="310" width="288" height="20"/>
-<text class="badge-pk" x="1528" y="324">PK</text>
-<text class="col" x="1572" y="324" font-weight="600">id</text>
-<text class="type" x="1802" y="324" text-anchor="end">UUID</text>
-<text class="badge-fk" x="1528" y="344">FK</text>
-<text class="col" x="1572" y="344">user_id</text>
-<text class="type" x="1802" y="344" text-anchor="end">UUID</text>
-<text class="badge-uk" x="1528" y="364">UK</text>
-<text class="col" x="1572" y="364">token_hash</text>
-<text class="type" x="1802" y="364" text-anchor="end">CHAR(64)</text>
-<text class="badge-ck" x="1528" y="384"></text>
-<text class="col" x="1572" y="384">expires_at</text>
-<text class="type" x="1802" y="384" text-anchor="end">TIMESTAMPTZ</text>
-<text class="badge-ck" x="1528" y="404"></text>
-<text class="col" x="1572" y="404">used_at</text>
-<text class="type" x="1802" y="404" text-anchor="end">TIMESTAMPTZ NULL</text>
-<text class="badge-ck" x="1528" y="424"></text>
-<text class="col" x="1572" y="424">created_at</text>
-<text class="type" x="1802" y="424" text-anchor="end">TIMESTAMPTZ</text>
-<line stroke="#1f3a5f" x1="1520" y1="310" x2="1810" y2="310"/>
 </svg>
