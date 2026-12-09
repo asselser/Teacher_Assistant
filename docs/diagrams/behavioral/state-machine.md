@@ -36,7 +36,7 @@ State meanings: **DRAFT** is editable. It is the only state in which topic, grad
 | T6 | PUBLISHED → DRAFT | `unpublish` (`POST /api/lesson-plans/{id}/unpublish`) | 0 `class_lessons` | `status = 'DRAFT'` | FR-12 |
 | T7 | PUBLISHED → ARCHIVED | `archive` (`POST /api/lesson-plans/{id}/archive`) | caller is author or `role = 'ADMIN'` | `status = 'ARCHIVED'` | FR-12, FR-18 |
 | T8 | ARCHIVED → DRAFT | `restore` (`POST /api/lesson-plans/{id}/restore`) | caller is author, 0 `class_lessons` | `status = 'DRAFT'` | FR-12 |
-| T9 | DRAFT → [*] | `delete` (`DELETE /api/lesson-plans/{id}`) | caller is author, 0 `class_lessons` | DELETE. Modules and objective links CASCADE, quizzes and decks SET NULL. | FR-19 |
+| T9 | DRAFT → [*] | `delete` (`DELETE /api/lesson-plans/{id}`) | caller is author, 0 `class_lessons` | DELETE. Modules and objective links CASCADE. | FR-19 |
 
 Any event not listed for the current state, such as `edit` on PUBLISHED or `publish` on ARCHIVED, is rejected with `409 Conflict`, and the status does not change.
 
@@ -114,7 +114,7 @@ Transitions S11 to S14 and the SettingPassword state belong to password reset (F
 | T5 schedule, T6/T8 `class_lessons = 0` guards | FR-12, FR-15 | `class_lessons` UNIQUE + `ON DELETE RESTRICT` | Planned (v0.3+) |
 | T9 author and `class_lessons = 0` delete guard | FR-19 | `lesson_plans.author_id` filter + `ON DELETE RESTRICT` | Implemented |
 | T7 archive by ADMIN | FR-18 | `users.role` + `users_role_chk` | Planned (v0.3+) |
-| T9 delete actions | FR-19 | CASCADE on modules and objectives, SET NULL on `quizzes.lesson_plan_id` and `flashcard_decks.lesson_plan_id` | Implemented (API author check and draft guard; FK protects scheduled plans) |
+| T9 delete actions | FR-19 | CASCADE on modules and objectives | Implemented (API author check and draft guard; FK protects scheduled plans) |
 | Session machine | FR-07, FR-08, FR-09, NFR-S2, NFR-S5 | `users.is_active`, `users.failed_login_attempts`, `users.last_failed_login_at`, `users.locked_until`, `refresh_tokens` (v0.3 migration `20261126000000_auth_sessions`) | Implemented (S1 to S10). The refresh token is kept in an HttpOnly cookie and the access token in page memory. |
 | S11 to S14, SettingPassword | FR-23, FR-24 | a reset-token table (dropped by `20261208130000_drop_password_reset_tokens`; needs a new migration) | Planned |
 

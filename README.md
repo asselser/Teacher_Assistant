@@ -10,26 +10,32 @@ Student: Shattyk Rahmetolla, Assel Sergazy
 - **Saved plans:** Saves generated plans to PostgreSQL; teachers can list, open, and delete eligible drafts in **My plans**.
 - **Responsive interface:** React + Vite frontend with subject preferences and translated validation/status messages.
 
-### 📍 Жобаның қазіргі күйі (v0.3.0)
+### 📍 Жобаның қазіргі күйі (v0.5.0)
 
 | Кезең | Күйі |
 | --- | --- |
 | Deliverable 1: React + Vite frontend (аккаунттар, ҚМЖ генераторы және сақталған жоспарлар) | ✅ Дайын |
 | Deliverable 2: ERD, реляциялық схема және архитектуралық негіздеме (v0.2.0) | ✅ Дайын |
-| **Deliverable 3: SRS and UML (v0.3.0)**: талаптар, персоналар, use case, activity, state machine, CRC, class, sequence диаграммалары | ✅ **Дайын, осы нұсқа** |
+| Deliverable 3: SRS and UML (v0.3.0): талаптар, персоналар, use case, activity, state machine, CRC, class, sequence диаграммалары | ✅ Дайын |
 | Backend API (Node.js, PostgreSQL + Prisma) және JWT аутентификациясы (FR-07…FR-09) | ✅ Дайын |
 | Құпиясөзді email сілтемесі арқылы қалпына келтіру (FR-23, FR-24) | ⏳ Жоспарланған (v0.3-тен алынып тасталды) |
 | ҚМЖ-ны жасау кезінде сақтау, тізімдеу, көру және өшіру (FR-10, FR-13, FR-19) | ✅ API және интерфейс дайын |
+| **Жоба аясын тек ҚМЖ-мен шектеу (v0.5.0)**: викторина мен флэш-карта кестелері алынды, құжаттар мен диаграммалар жаңартылды | ✅ **Дайын, осы нұсқа** |
+| Презентация, жұмыс парағы, викторина/ойындар және оқушы аккаунттары | ❌ Жоба аясына кірмейді |
+
+**v0.5.0 нұсқасында не жасалды:**
+- Жоба тек ҚМЖ-ға арналды. Ешқашан қолданылмаған 5 кесте (`quizzes`, `quiz_questions`, `question_options`, `flashcard_decks`, `flashcards`) `20261209000000_remove_quizzes_flashcards` миграциясымен өшірілді. Енді схемада 10 кесте бар.
+- ERD (v0.5.0, `docs/erd.svg`, `.png`, `.pdf`), [docs/database-schema.md](./docs/database-schema.md), SRS және UML диаграммалары жаңартылды. FR-16, FR-17, FR-20 талаптары, UC-13, UC-14, UC-15, UC-18 use case-тері, Student актері және P3 персонасы алынып тасталды.
 
 **v0.3.0 нұсқасында не жасалды:**
-- [docs/specifications.md](./docs/specifications.md): мәселе мен шешім кеңістігі, 3 персона, MoSCoW басымдығы мен статусы бар FR-01…FR-24, сандық NFR-лар, трассалау матрицасы.
+- [docs/specifications.md](./docs/specifications.md): мәселе мен шешім кеңістігі, персоналар, MoSCoW басымдығы мен статусы бар FR-01…FR-24, сандық NFR-лар, трассалау матрицасы.
 - [docs/diagrams/](./docs/diagrams/): Mermaid форматындағы UML диаграммалары (GitHub-та тікелей көрсетіледі). Әр элемент "Implemented" немесе "Planned (v0.3+)" деп белгіленген.
 - PostgreSQL/Prisma негізіндегі Node.js API: тіркелу, кіру, шығу, 15 минуттық access token және HttpOnly cookie ішіндегі 7 күндік ауыспалы refresh token, 5 сәтсіз әрекеттен кейін аккаунтты бұғаттау.
 - Сабақ жоспары генерациямен бірге `lesson_plans` және `lesson_plan_modules` кестелеріне сақталады; тізім, мәлімет және өшіру маршруттары тек авторға қолжетімді.
 - Мұғалімнің пәні `subjects` және `teacher_subjects` кестелерінде сақталады.
 
 **v0.2.0 нұсқасында не жасалды:**
-- 14 кестеден тұратын PostgreSQL 16 схемасы: мұғалімдер, пәндер, сыныптар, оқу мақсаттары, ҚМЖ және оның кезеңдері, сабақ кестесі, викториналар, флэш-карталар ([prisma/schema.prisma](./prisma/schema.prisma)).
+- 14 кестеден тұратын PostgreSQL 16 схемасы: мұғалімдер, пәндер, сыныптар, оқу мақсаттары, ҚМЖ және оның кезеңдері, сабақ кестесі, викториналар, флэш-карталар ([prisma/schema.prisma](./prisma/schema.prisma)). Викторина мен флэш-карта кестелері v0.5.0-де алынды.
 - Crow's Foot нотациясындағы ERD: [docs/erd.pdf](./docs/erd.pdf).
 - Әр бағанның типі мен шектеулері, байланыстар, 3NF, CASCADE/RESTRICT/SET NULL ережелері, индекстер және SQL пен NoSQL салыстыруы: [docs/database-schema.md](./docs/database-schema.md).
 - CHECK шектеулері бар SQL миграциясы және сынақ деректері (`prisma/migrations/`, `prisma/seed.sql`).
@@ -103,7 +109,7 @@ The API stores accounts, refresh tokens, each teacher's subjects, and generated 
 | `docs/database-schema.md` | Entity tables, relationships, 3NF and indexing justification |
 | `docs/legacy/erd-v0.1.jpg` | First ERD draft, kept for the normalization write-up |
 | `prisma/schema.prisma` | Executable Prisma schema |
-| `prisma/migrations/` | SQL migrations including CHECK constraints, authentication, lesson-module objective text, the ҚМЖ columns, and the removal of the password reset table |
+| `prisma/migrations/` | SQL migrations including CHECK constraints, authentication, lesson-module objective text, the ҚМЖ columns, and the removal of the password reset, quiz and flashcard tables |
 | `prisma/seed.sql` | Fictional sample data |
 | `docs/specifications.md` | Software requirements specification: problem/solution space, personas, FRs, NFRs, traceability |
 | `docs/ai-usage.md` | How AI assistants were used, how their output was checked, and the errors that were corrected |

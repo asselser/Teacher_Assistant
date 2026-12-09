@@ -104,7 +104,7 @@ Fictional sample data for every table. The ten teachers, classes and dates are c
 
 ### `docs/`
 
-`database-schema.md` is the Deliverable 2 report. `erd.svg` is the diagram source (v0.3.2), and `erd.png` and `erd.pdf` are exports of it made with headless Chrome: open the SVG in a page sized 1810×1370 px, then take a screenshot for the PNG and print to PDF with zero margins.
+`database-schema.md` is the Deliverable 2 report. `erd.svg` is the diagram source (v0.5.0), and `erd.png` and `erd.pdf` are exports of it made with headless Chrome: open the SVG in a page sized 1810×1050 px, then take a screenshot for the PNG and print to PDF with zero margins.
 
 `specifications.md` is the software requirements specification (Deliverable 3). `diagrams/behavioral/` and `diagrams/structural/` hold the UML diagrams as Mermaid code blocks inside Markdown, which GitHub renders directly. To check that every diagram parses locally, run the Mermaid CLI on a file. It needs a Chromium-based browser and is not a project dependency:
 
