@@ -12,7 +12,7 @@ CRC (Class, Responsibilities, Collaborators) cards list what each class knows an
 
 | Class | Responsibilities | Collaborators |
 | --- | --- | --- |
-| **User** | Know identity (email, first/last name), role (`TEACHER` / `ADMIN`) and active flag. Answer "is this user an admin?". Deactivate itself instead of being deleted. | LessonPlan, ClassGroup, Quiz, FlashcardDeck, Subject (via TeacherSubject) |
+| **User** | Know identity (email, first/last name), role (`TEACHER` / `ADMIN`) and active flag. Answer "is this user an admin?". Deactivate itself instead of being deleted. | LessonPlan, ClassGroup, Subject (via TeacherSubject) |
 
 *Single responsibility:* represent a person's identity and role. *Split:* password checking and token handling moved to **AuthService** / **TokenService**, so a change in login policy does not touch the User entity. Status: data Implemented (`users`, plus the v0.3 login-throttling columns).
 
@@ -55,30 +55,6 @@ CRC (Class, Responsibilities, Collaborators) cards list what each class knows an
 | **ClassGroup** | Know its name (`7A`), grade, academic year, student count and owning teacher. Hold the dated lessons scheduled for it. | User, ClassLesson, LessonPlan (via ClassLesson) |
 
 *Single responsibility:* represent a teacher's class in one academic year. Status: data Implemented (`class_groups`), methods Planned (v0.3+).
-
-### Quiz
-
-| Class | Responsibilities | Collaborators |
-| --- | --- | --- |
-| **Quiz** | Know title, optional time limit, author and optional source plan. Own its ordered questions. Validate that it can be played (`isPlayable()`: at least 1 question, each with a correct option). | QuizQuestion, User, LessonPlan |
-
-*Single responsibility:* a playable set of questions. Status: data Implemented (`quizzes`), methods Planned (v0.3+).
-
-### QuizQuestion
-
-| Class | Responsibilities | Collaborators |
-| --- | --- | --- |
-| **QuizQuestion** | Know prompt, type, points and position. Own its options. Validate its own answer rules: ≥ 2 options and ≥ 1 correct option, with exactly 2 options for `TRUE_FALSE`. | Quiz, QuestionOption, QuestionType |
-
-*Single responsibility:* one question and its answer rules. *Split:* the per-question rule lives here, not in Quiz, so adding a question type changes only this class. Status: data Implemented (`quiz_questions`, `question_options`), methods Planned (v0.3+).
-
-### FlashcardDeck
-
-| Class | Responsibilities | Collaborators |
-| --- | --- | --- |
-| **FlashcardDeck** | Know title, author and optional source plan. Own its ordered flashcards. | Flashcard, User, LessonPlan |
-
-*Single responsibility:* a reviewable set of flashcards. Status: data Implemented (`flashcard_decks`, `flashcards`), methods Planned (v0.3+).
 
 ## Service and infrastructure classes
 
@@ -169,7 +145,6 @@ CRC (Class, Responsibilities, Collaborators) cards list what each class knows an
 | `App.loadDashboardData` (today) | React component + ApiClient + LessonPlanGenerator + ContentServiceClient | UI and accessibility / HTTP and auth / mapping rules / vendor API |
 | "AuthManager" | AuthService + TokenService (+ AuthMiddleware) | login policy / token cryptography / per-request access |
 | "LessonPlanManager" | LessonPlan (entity rules) + LessonPlanService (workflow) + LessonPlanRepository (SQL) | business rules / API use cases / database |
-| Quiz validating every question | Quiz + QuizQuestion | quiz-level rules / question-type rules |
 
 ## Notes / Traceability
 
@@ -181,5 +156,3 @@ CRC (Class, Responsibilities, Collaborators) cards list what each class knows an
 | LessonPlanGenerator, ContentServiceClient, ApiClient | UC-01, UC-02, UC-03 | FR-01 to FR-06 |
 | LearningObjective, Subject | UC-11 | FR-14 |
 | ClassGroup | UC-12 | FR-15 |
-| Quiz, QuizQuestion | UC-13, UC-14, UC-18 | FR-16, FR-20 |
-| FlashcardDeck | UC-15 | FR-17 |

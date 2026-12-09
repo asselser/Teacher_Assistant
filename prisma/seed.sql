@@ -135,40 +135,4 @@ INSERT INTO class_lessons (lesson_plan_id, class_group_id, scheduled_on, notes) 
     ('44444444-0000-4000-8000-000000000009', '22222222-0000-4000-8000-000000000009', '2026-09-09', NULL)
 ON CONFLICT DO NOTHING;
 
--- Assessment and edu-games --------------------------------------------------
-
-INSERT INTO quizzes (id, author_id, lesson_plan_id, title, time_limit_seconds, updated_at) VALUES
-    ('55555555-0000-4000-8000-000000000001', '11111111-0000-4000-8000-000000000001', '44444444-0000-4000-8000-000000000001', 'Fractions check-up', 600, now()),
-    ('55555555-0000-4000-8000-000000000002', '11111111-0000-4000-8000-000000000006', NULL, 'Informatics warm-up (standalone)', NULL, now())
-ON CONFLICT DO NOTHING;
-
-INSERT INTO quiz_questions (id, quiz_id, position, prompt, question_type, points) VALUES
-    ('66666666-0000-4000-8000-000000000001', '55555555-0000-4000-8000-000000000001', 1, 'Which fraction is greater: 3/4 or 2/3?', 'SINGLE_CHOICE', 1),
-    ('66666666-0000-4000-8000-000000000002', '55555555-0000-4000-8000-000000000001', 2, '1/5 + 2/5 = 3/5', 'TRUE_FALSE', 1),
-    ('66666666-0000-4000-8000-000000000003', '55555555-0000-4000-8000-000000000002', 1, 'Which of these are loop statements?', 'MULTIPLE_CHOICE', 2)
-ON CONFLICT DO NOTHING;
-
-INSERT INTO question_options (question_id, position, option_text, is_correct) VALUES
-    ('66666666-0000-4000-8000-000000000001', 1, '3/4', TRUE),
-    ('66666666-0000-4000-8000-000000000001', 2, '2/3', FALSE),
-    ('66666666-0000-4000-8000-000000000002', 1, 'True', TRUE),
-    ('66666666-0000-4000-8000-000000000002', 2, 'False', FALSE),
-    ('66666666-0000-4000-8000-000000000003', 1, 'for', TRUE),
-    ('66666666-0000-4000-8000-000000000003', 2, 'while', TRUE),
-    ('66666666-0000-4000-8000-000000000003', 3, 'if', FALSE)
-ON CONFLICT DO NOTHING;
-
-INSERT INTO flashcard_decks (id, author_id, lesson_plan_id, title, updated_at) VALUES
-    ('77777777-0000-4000-8000-000000000001', '11111111-0000-4000-8000-000000000007', '44444444-0000-4000-8000-000000000007', 'Daily routines vocabulary', now()),
-    ('77777777-0000-4000-8000-000000000002', '11111111-0000-4000-8000-000000000003', NULL, 'Kazakh literary terms (standalone)', now())
-ON CONFLICT DO NOTHING;
-
-INSERT INTO flashcards (deck_id, position, front_text, back_text) VALUES
-    ('77777777-0000-4000-8000-000000000001', 1, 'get up', 'to leave your bed after sleeping'),
-    ('77777777-0000-4000-8000-000000000001', 2, 'have breakfast', 'to eat the first meal of the day'),
-    ('77777777-0000-4000-8000-000000000001', 3, 'catch the bus', 'to get on a bus in time'),
-    ('77777777-0000-4000-8000-000000000002', 1, 'Epithet', 'A descriptive word that characterises a person or thing'),
-    ('77777777-0000-4000-8000-000000000002', 2, 'Metaphor', 'A hidden comparison without "like" or "as"')
-ON CONFLICT DO NOTHING;
-
 COMMIT;

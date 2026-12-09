@@ -33,12 +33,10 @@ model User {
   lastFailedLoginAt   DateTime? @map("last_failed_login_at") @db.Timestamptz(6)
   lockedUntil         DateTime? @map("locked_until") @db.Timestamptz(6)
 
-  refreshTokens       RefreshToken[]
-  teacherSubjects     TeacherSubject[]
-  classGroups         ClassGroup[]
-  lessonPlans         LessonPlan[]
-  quizzes             Quiz[]
-  flashcardDecks      FlashcardDeck[]
+  refreshTokens   RefreshToken[]
+  teacherSubjects TeacherSubject[]
+  classGroups     ClassGroup[]
+  lessonPlans     LessonPlan[]
 
   @@map("users")
 }
@@ -124,27 +122,25 @@ model LearningObjective {
 // ---------------------------------------------------------------------------
 
 model LessonPlan {
-  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  authorId        String   @map("author_id") @db.Uuid
-  subjectId       Int      @map("subject_id")
-  topic           String   @db.VarChar(80)
-  gradeLevel      Int      @map("grade_level") @db.SmallInt
-  durationMinutes Int      @default(45) @map("duration_minutes") @db.SmallInt
+  id                   String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  authorId             String   @map("author_id") @db.Uuid
+  subjectId            Int      @map("subject_id")
+  topic                String   @db.VarChar(80)
+  gradeLevel           Int      @map("grade_level") @db.SmallInt
+  durationMinutes      Int      @default(45) @map("duration_minutes") @db.SmallInt
   /// Generated from the ҚМЖ template; NULL only for plans saved before 2026-12-08 (lesson_plans_curriculum_objectives_not_blank_chk).
-  curriculumObjectives String? @map("curriculum_objectives") @db.VarChar(300)
-  lessonGoal      String?  @map("lesson_goal") @db.Text
-  homework        String?  @db.Text
-  status          String   @default("DRAFT") @db.VarChar(12)
-  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  curriculumObjectives String?  @map("curriculum_objectives") @db.VarChar(300)
+  lessonGoal           String?  @map("lesson_goal") @db.Text
+  homework             String?  @db.Text
+  status               String   @default("DRAFT") @db.VarChar(12)
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  author         User                  @relation(fields: [authorId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  subject        Subject               @relation(fields: [subjectId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  objectives     LessonPlanObjective[]
-  modules        LessonPlanModule[]
-  classLessons   ClassLesson[]
-  quizzes        Quiz[]
-  flashcardDecks FlashcardDeck[]
+  author       User                  @relation(fields: [authorId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  subject      Subject               @relation(fields: [subjectId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  objectives   LessonPlanObjective[]
+  modules      LessonPlanModule[]
+  classLessons ClassLesson[]
 
   @@index([authorId, createdAt(sort: Desc)], type: BTree)
   @@index([subjectId, gradeLevel], type: BTree)
@@ -201,84 +197,4 @@ model ClassLesson {
   @@unique([classGroupId, scheduledOn, lessonPlanId])
   @@index([lessonPlanId], type: BTree)
   @@map("class_lessons")
-}
-
-// ---------------------------------------------------------------------------
-// Assessment and edu-games
-// ---------------------------------------------------------------------------
-
-model Quiz {
-  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  authorId         String   @map("author_id") @db.Uuid
-  lessonPlanId     String?  @map("lesson_plan_id") @db.Uuid
-  title            String   @db.VarChar(120)
-  timeLimitSeconds Int?     @map("time_limit_seconds")
-  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
-
-  author     User           @relation(fields: [authorId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  lessonPlan LessonPlan?    @relation(fields: [lessonPlanId], references: [id], onDelete: SetNull, onUpdate: Cascade)
-  questions  QuizQuestion[]
-
-  @@index([authorId, createdAt(sort: Desc)], type: BTree)
-  @@index([lessonPlanId], type: BTree)
-  @@map("quizzes")
-}
-
-model QuizQuestion {
-  id           String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  quizId       String @map("quiz_id") @db.Uuid
-  position     Int    @db.SmallInt
-  prompt       String @db.Text
-  questionType String @default("SINGLE_CHOICE") @map("question_type") @db.VarChar(20)
-  points       Int    @default(1) @db.SmallInt
-
-  quiz    Quiz             @relation(fields: [quizId], references: [id], onDelete: Cascade, onUpdate: Cascade)
-  options QuestionOption[]
-
-  @@unique([quizId, position])
-  @@map("quiz_questions")
-}
-
-model QuestionOption {
-  id         String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  questionId String  @map("question_id") @db.Uuid
-  position   Int     @db.SmallInt
-  optionText String  @map("option_text") @db.VarChar(255)
-  isCorrect  Boolean @default(false) @map("is_correct")
-
-  question QuizQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade, onUpdate: Cascade)
-
-  @@unique([questionId, position])
-  @@map("question_options")
-}
-
-model FlashcardDeck {
-  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  authorId     String   @map("author_id") @db.Uuid
-  lessonPlanId String?  @map("lesson_plan_id") @db.Uuid
-  title        String   @db.VarChar(120)
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
-
-  author     User        @relation(fields: [authorId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  lessonPlan LessonPlan? @relation(fields: [lessonPlanId], references: [id], onDelete: SetNull, onUpdate: Cascade)
-  flashcards Flashcard[]
-
-  @@index([authorId, createdAt(sort: Desc)], type: BTree)
-  @@index([lessonPlanId], type: BTree)
-  @@map("flashcard_decks")
-}
-
-model Flashcard {
-  id        String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  deckId    String @map("deck_id") @db.Uuid
-  position  Int    @db.SmallInt
-  frontText String @map("front_text") @db.VarChar(255)
-  backText  String @map("back_text") @db.VarChar(500)
-
-  deck FlashcardDeck @relation(fields: [deckId], references: [id], onDelete: Cascade, onUpdate: Cascade)
-
-  @@unique([deckId, position])
-  @@map("flashcards")
 }
