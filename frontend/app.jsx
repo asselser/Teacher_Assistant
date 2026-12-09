@@ -2,12 +2,14 @@ import React, { createContext, useContext, useEffect, useRef, useState } from 'r
 import { createRoot } from 'react-dom/client';
 import {
   gradeOptions,
+  assistantInstructionMaxLength,
+  validateAssistantInstruction,
   validateCustomSubjectName,
   validateLessonRequest,
   validateRegistration,
   validateSignIn
 } from '../shared/validation.js';
-import { buildLessonPlan, gradeLabel, minutesLabel, subjectLabel, supportedLanguages } from '../shared/lessonTemplates.js';
+import { buildLessonPlan, gradeLabel, lessonPlanContent, minutesLabel, subjectLabel, supportedLanguages } from '../shared/lessonTemplates.js';
 import * as apiClient from './apiClient.js';
 import { apiRequest } from './apiClient.js';
 import { translations } from './translations.js';
@@ -459,6 +461,179 @@ function LessonPlanDocument({ plan, subject, request, teacher, createdAt, headin
   );
 }
 
+// Maps a plan from the API to the shape LessonPlanDocument renders.
+function toPlanDocument(lessonPlan) {
+  return {
+    curriculumObjectives: lessonPlan.curriculumObjectives,
+    lessonGoal: lessonPlan.lessonGoal,
+    homework: lessonPlan.homework,
+    modules: lessonPlan.modules.map((module) => ({
+      id: module.id,
+      phase: module.phase,
+      title: module.title,
+      thinkingLevel: module.thinkingLevel,
+      objectives: module.objectives,
+      minutes: module.durationMinutes,
+      teacherActivity: module.activity,
+      studentActivity: module.studentActivity,
+      assessment: module.assessment,
+      resources: module.resources
+    }))
+  };
+}
+
+// The AI assistant panel: the teacher describes a change, the server edits and saves the plan
+// with Claude, and the updated plan replaces the one on screen. Each change can be undone.
+function PlanAssistant({ lessonPlan, onPlanUpdated }) {
+  const { language, t } = useLanguage();
+  const labels = t.assistant;
+  const [instruction, setInstruction] = useState('');
+  const [instructionError, setInstructionError] = useState('');
+  const [conversation, setConversation] = useState([]);
+  const [previousPlans, setPreviousPlans] = useState([]);
+  const [isSending, setIsSending] = useState(false);
+  const [isUndoing, setIsUndoing] = useState(false);
+  const [feedback, setFeedback] = useState(null);
+  const instructionRef = useRef(null);
+  const isBusy = isSending || isUndoing;
+
+  function addConversationEntry(role, text) {
+    setConversation((entries) => [...entries, { id: entries.length + 1, role, text }]);
+  }
+
+  function handleInstructionChange(event) {
+    setInstruction(event.target.value);
+    if (instructionError) setInstructionError(validateAssistantInstruction(event.target.value).error);
+  }
+
+  function applySuggestion(suggestion) {
+    setInstruction(suggestion);
+    setInstructionError('');
+    instructionRef.current?.focus();
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    if (isBusy) return;
+    const { value, error } = validateAssistantInstruction(instruction);
+    setInstructionError(error);
+    if (error) {
+      instructionRef.current?.focus();
+      return;
+    }
+
+    setIsSending(true);
+    setFeedback({ key: 'sending' });
+    addConversationEntry('teacher', value);
+    try {
+      const { lessonPlan: updatedPlan, reply } = await apiRequest(`/api/lesson-plans/${lessonPlan.id}/assistant`, {
+        method: 'POST',
+        body: { instruction: value, language }
+      });
+      setPreviousPlans((plans) => [...plans, lessonPlan]);
+      addConversationEntry('assistant', reply || labels.applied);
+      setInstruction('');
+      setFeedback({ key: 'applied' });
+      onPlanUpdated(updatedPlan);
+    } catch (error) {
+      if (error.fieldErrors?.instruction) setInstructionError(error.fieldErrors.instruction);
+      setFeedback({ key: 'failed', reasonCode: error.code, isError: true });
+    } finally {
+      setIsSending(false);
+    }
+  }
+
+  async function undoLastChange() {
+    if (isBusy || previousPlans.length === 0) return;
+    const previousPlan = previousPlans[previousPlans.length - 1];
+    setIsUndoing(true);
+    try {
+      const { lessonPlan: restoredPlan } = await apiRequest(`/api/lesson-plans/${lessonPlan.id}`, {
+        method: 'PUT',
+        body: { content: lessonPlanContent(previousPlan) }
+      });
+      setPreviousPlans((plans) => plans.slice(0, -1));
+      setFeedback({ key: 'undone' });
+      onPlanUpdated(restoredPlan);
+    } catch (error) {
+      setFeedback({ key: 'failed', reasonCode: error.code, isError: true });
+    } finally {
+      setIsUndoing(false);
+    }
+  }
+
+  const feedbackText = feedback && labels[feedback.key].replace('{reason}', () => errorText(t, feedback.reasonCode));
+
+  return (
+    <section className="plan-assistant" aria-labelledby="plan-assistant-title">
+      <h3 id="plan-assistant-title">{labels.title}</h3>
+      <p className="plan-assistant-intro">{labels.intro}</p>
+
+      <div className="assistant-conversation" role="log" aria-label={labels.conversationLabel} tabIndex="0">
+        {conversation.length === 0 ? (
+          <p className="assistant-empty">{labels.emptyConversation}</p>
+        ) : (
+          <ol className="assistant-messages">
+            {conversation.map((entry) => (
+              <li key={entry.id} className={`assistant-message assistant-message-${entry.role}`}>
+                <span className="assistant-role">{entry.role === 'teacher' ? labels.teacherRole : labels.assistantRole}</span>
+                <p>{entry.text}</p>
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
+
+      <div className="assistant-suggestions" role="group" aria-label={labels.suggestionsLabel}>
+        {labels.suggestions.map((suggestion) => (
+          <button key={suggestion} className="suggestion-button" type="button" onClick={() => applySuggestion(suggestion)} disabled={isBusy}>
+            {suggestion}
+          </button>
+        ))}
+      </div>
+
+      <form className="assistant-form" onSubmit={handleSubmit} noValidate>
+        <div className="field-group">
+          <label htmlFor="assistant-instruction">{labels.instructionLabel}</label>
+          <textarea
+            ref={instructionRef}
+            id="assistant-instruction"
+            name="instruction"
+            rows="3"
+            maxLength={assistantInstructionMaxLength}
+            placeholder={labels.instructionPlaceholder}
+            value={instruction}
+            onChange={handleInstructionChange}
+            aria-invalid={instructionError ? 'true' : 'false'}
+            aria-describedby={instructionError ? 'assistant-instruction-hint assistant-instruction-error' : 'assistant-instruction-hint'}
+            aria-required="true"
+          />
+          <p className="field-hint" id="assistant-instruction-hint">{labels.instructionHint}</p>
+          <FieldError id="assistant-instruction-error" code={instructionError} />
+        </div>
+        <div className="plan-actions">
+          <button className="button button-primary" type="submit" disabled={isBusy}>
+            {isSending ? labels.sending : labels.send}
+          </button>
+          {previousPlans.length > 0 && (
+            <button className="button button-secondary" type="button" onClick={undoLastChange} disabled={isBusy}>
+              {isUndoing ? labels.undoing : labels.undo}
+            </button>
+          )}
+        </div>
+      </form>
+
+      <p
+        className={`assistant-feedback${feedback?.isError ? ' assistant-feedback-error' : ''}`}
+        role={feedback?.isError ? 'alert' : 'status'}
+        aria-live={feedback?.isError ? 'assertive' : 'polite'}
+      >
+        {feedbackText}
+      </p>
+    </section>
+  );
+}
+
 function LessonPlanner({ user, initialMessage, onUserUpdated }) {
   const { language, t } = useLanguage();
   const [subjectChoice, setSubjectChoice] = useState(() => splitSubject(user.subject).subjectChoice);
@@ -482,6 +657,11 @@ function LessonPlanner({ user, initialMessage, onUserUpdated }) {
   const [savedPlanError, setSavedPlanError] = useState('');
   const [lastRequest, setLastRequest] = useState(null);
   const [planSubject, setPlanSubject] = useState(null);
+  // The saved copy of the plan on the generate view, kept so the AI assistant can edit it.
+  const [generatedPlan, setGeneratedPlan] = useState(null);
+  // Once the assistant has changed a plan, switching the site language no longer rebuilds it
+  // from the template, which would throw the teacher's changes away.
+  const [isGeneratedPlanEdited, setIsGeneratedPlanEdited] = useState(false);
   const [statusMessage, setStatusMessage] = useState(initialMessage);
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingSavedPlans, setIsLoadingSavedPlans] = useState(false);
@@ -558,6 +738,8 @@ function LessonPlanner({ user, initialMessage, onUserUpdated }) {
       setPlanCreatedAt(lessonPlan.createdAt);
       setLastRequest(lessonRequest);
       setPlanSubject(subject);
+      setGeneratedPlan(lessonPlan);
+      setIsGeneratedPlanEdited(false);
       onUserUpdated(updatedUser);
       setStatusMessage({
         key: 'saved',
@@ -566,6 +748,7 @@ function LessonPlanner({ user, initialMessage, onUserUpdated }) {
     } catch (error) {
       setPlans([]);
       setLastRequest(null);
+      setGeneratedPlan(null);
       setStatusMessage({ key: 'saveFailed', params: { reasonCode: error.code } });
     } finally {
       setIsLoading(false);
@@ -574,7 +757,7 @@ function LessonPlanner({ user, initialMessage, onUserUpdated }) {
 
   // Rebuild an existing plan in the newly chosen language so the whole page matches it.
   useEffect(() => {
-    if (lastRequest && planSubject && lastRequest.language !== language && !isLoading) {
+    if (lastRequest && planSubject && lastRequest.language !== language && !isLoading && !isGeneratedPlanEdited) {
       const translatedRequest = { ...lastRequest, language };
       const translatedPlan = buildLessonPlan({ ...translatedRequest, subject: planSubject });
       setPlans(translatedPlan.modules);
@@ -590,6 +773,23 @@ function LessonPlanner({ user, initialMessage, onUserUpdated }) {
       });
     }
   }, [language]);
+
+  function handleGeneratedPlanEdited(updatedPlan) {
+    const planDocument = toPlanDocument(updatedPlan);
+    setGeneratedPlan(updatedPlan);
+    setIsGeneratedPlanEdited(true);
+    setPlans(planDocument.modules);
+    setPlanTexts({
+      curriculumObjectives: planDocument.curriculumObjectives,
+      lessonGoal: planDocument.lessonGoal,
+      homework: planDocument.homework
+    });
+  }
+
+  function handleSavedPlanEdited(updatedPlan) {
+    setSelectedSavedPlan(updatedPlan);
+    setSavedPlans((currentPlans) => currentPlans.map((plan) => plan.id === updatedPlan.id ? updatedPlan : plan));
+  }
 
   async function loadSavedPlans() {
     setIsLoadingSavedPlans(true);
@@ -665,9 +865,10 @@ function LessonPlanner({ user, initialMessage, onUserUpdated }) {
     setShouldFocusPlansHeading(false);
   }, [shouldFocusPlansHeading]);
 
+  // Focus the heading when a plan is opened, not when the assistant updates the open plan.
   useEffect(() => {
     if (selectedSavedPlan) savedPlanDetailHeadingRef.current?.focus();
-  }, [selectedSavedPlan]);
+  }, [selectedSavedPlan?.id]);
 
   useEffect(() => {
     if (savedPlanError) savedPlanFeedbackRef.current?.focus();
@@ -700,23 +901,7 @@ function LessonPlanner({ user, initialMessage, onUserUpdated }) {
 
   const isStatusError = ['saveFailed', 'deleteFailed', 'subjectsFailed', 'subjectSaveFailed'].includes(statusMessage.key);
   const shouldShowStatus = currentView === 'generate' || ['planDeleted', 'deleteFailed'].includes(statusMessage.key);
-  const savedPlanDocument = selectedSavedPlan && {
-    curriculumObjectives: selectedSavedPlan.curriculumObjectives,
-    lessonGoal: selectedSavedPlan.lessonGoal,
-    homework: selectedSavedPlan.homework,
-    modules: selectedSavedPlan.modules.map((module) => ({
-      id: module.id,
-      phase: module.phase,
-      title: module.title,
-      thinkingLevel: module.thinkingLevel,
-      objectives: module.objectives,
-      minutes: module.durationMinutes,
-      teacherActivity: module.activity,
-      studentActivity: module.studentActivity,
-      assessment: module.assessment,
-      resources: module.resources
-    }))
-  };
+  const savedPlanDocument = selectedSavedPlan && toPlanDocument(selectedSavedPlan);
   const locale = { kk: 'kk-KZ', ru: 'ru-RU', en: 'en-US' }[language];
 
   return (
@@ -814,6 +999,9 @@ function LessonPlanner({ user, initialMessage, onUserUpdated }) {
               />
             )}
           </div>
+          {plans.length > 0 && generatedPlan && (
+            <PlanAssistant key={generatedPlan.id} lessonPlan={generatedPlan} onPlanUpdated={handleGeneratedPlanEdited} />
+          )}
         </section>
       ) : (
         <section aria-labelledby="saved-plans-title">
@@ -852,6 +1040,7 @@ function LessonPlanner({ user, initialMessage, onUserUpdated }) {
                 createdAt={selectedSavedPlan.createdAt}
                 headingRef={savedPlanDetailHeadingRef}
               />
+              <PlanAssistant key={selectedSavedPlan.id} lessonPlan={selectedSavedPlan} onPlanUpdated={handleSavedPlanEdited} />
               <p className="saved-plan-status">{t.planner.draft}</p>
               <div className="plan-actions">
                 <button

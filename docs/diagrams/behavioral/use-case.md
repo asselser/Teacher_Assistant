@@ -1,6 +1,6 @@
 # Use Case Diagram and Specifications
 
-This document shows who uses Teacher Assistant and for what. There are four actors and 16 use cases. Each use case is specified as a table after the diagrams. Requirement IDs (FR-xx) refer to [../../specifications.md](../../specifications.md).
+This document shows who uses Teacher Assistant and for what. There are five actors and 17 use cases. Each use case is specified as a table after the diagrams. Requirement IDs (FR-xx) refer to [../../specifications.md](../../specifications.md).
 
 Mermaid has no native use-case diagram type, so the diagrams are drawn as flowcharts:
 
@@ -10,7 +10,7 @@ Mermaid has no native use-case diagram type, so the diagrams are drawn as flowch
 - Dashed arrows labelled «include» / «extend» follow UML direction: an include arrow points from the base use case to the included one, and an extend arrow points from the extension to the base use case.
 - Green use cases are **Implemented**. Dashed-border use cases are **Planned (v0.3+)**.
 
-One diagram with all 16 use cases did not lay out legibly in Mermaid, so the model is shown as **three views of the same system**. A use case that appears in two views (UC-05) is the same use case.
+One diagram with all 17 use cases did not lay out legibly in Mermaid, so the model is shown as **three views of the same system**. A use case that appears in two views (UC-05) is the same use case.
 
 v0.5 narrowed the scope to the ҚМЖ: the quiz, flashcard and class-game use cases (UC-13, UC-14, UC-15, UC-18), the Student actor and the former Diagram D were removed. The remaining use cases keep their numbers.
 
@@ -61,20 +61,24 @@ flowchart TB
         UC09(["UC-09 Change Plan Status<br/>publish / unpublish / archive / restore"])
         UC12(["UC-12 Schedule Lesson for Class"])
         UC17(["UC-17 Delete Draft Plan"])
+        UC21(["UC-21 Edit Plan with AI Assistant"])
     end
+    Claude["🤖 Claude API (Anthropic)<br/>secondary actor"]
 
     Teacher --- UC10
     Teacher --- UC08
     Teacher --- UC09
     Teacher --- UC12
     Teacher --- UC17
+    Teacher --- UC21
+    UC21 --- Claude
 
     classDef implemented fill:#dcfce7,stroke:#15803d,stroke-width:2px,color:#14532d
     classDef planned fill:#ffffff,stroke:#64748b,stroke-width:1.5px,stroke-dasharray:6 4,color:#1e293b
     classDef actor fill:#e0e7ff,stroke:#3730a3,color:#1e1b4b
     class UC08,UC09,UC12 planned
-    class UC10,UC17 implemented
-    class Teacher actor
+    class UC10,UC17,UC21 implemented
+    class Teacher,Claude actor
 ```
 
 ## Diagram C: Accounts and methodologist review
@@ -307,6 +311,19 @@ flowchart TB
 | Includes / Extends | none |
 | Related FRs | FR-19 |
 
+### UC-21 Edit Plan with AI Assistant: Implemented
+
+| Field | Value |
+| --- | --- |
+| Actor(s) | Teacher (author); Claude API (secondary) |
+| Preconditions | Authenticated author. The plan is `DRAFT` and shown on the generate view or opened from **My plans**. `ANTHROPIC_API_KEY` is set on the API server. |
+| Trigger | Teacher types a change (or picks an example request) in the **AI assistant** panel and presses **Apply change** |
+| Main flow | 1. The UI checks that the instruction has 1–1000 characters. 2. The UI sends `POST /api/lesson-plans/{id}/assistant` with `{ instruction, language }`. 3. The server loads the author's plan and sends it with the instruction to Claude. 4. Claude returns the whole edited plan and a short reply as JSON. 5. The server validates the plan and replaces the plan's texts and stages in one nested write. 6. The server returns `200` with `{ lessonPlan, reply }`; the UI shows the updated plan, adds the reply to the conversation log and announces that the plan was saved. |
+| Alternative / exception flows | 1a. Empty or too long instruction: field-level error, no request. 3a. Missing or other teacher's plan: `404`. 3b. Not a draft: `409`. 3c. More than 10 requests per minute: `429`. 4a. Claude declines: `422`. 4b. Claude is rate limited: `429`; no API key: `503`. 5a. The returned plan breaks the content rules or cannot be parsed: `502`, nothing is saved. In every error case the plan stays unchanged and the error is announced with `role="alert"`. 7. The teacher presses **Undo last change**: the UI sends the previous version with `PUT /api/lesson-plans/{id}`, and the server saves it and returns `200`. |
+| Postconditions | The saved plan matches what the teacher sees and prints. |
+| Includes / Extends | Includes UC-05 |
+| Related FRs | FR-25 |
+
 ### UC-19 Request Password Reset: Planned
 
 The feature was implemented on 2026-11-30 and removed on 2026-12-08; the flow below is the target behaviour for a future version.
@@ -353,7 +370,8 @@ The feature was implemented on 2026-11-30 and removed on 2026-12-08; the flow be
 | UC-12 | FR-15 | Planned (v0.3+) | [state-machine](./state-machine.md) |
 | UC-16 | FR-18 | Planned (v0.3+) | [state-machine](./state-machine.md) |
 | UC-17 | FR-19 | Implemented | [state-machine](./state-machine.md) |
+| UC-21 | FR-25 | Implemented | [sequence](../structural/sequence.md) (SEQ-5) |
 | UC-19 | FR-23 | Planned | [state-machine](./state-machine.md) (session), [sequence](../structural/sequence.md) (password reset) |
 | UC-20 | FR-24 | Planned | [state-machine](./state-machine.md) (session), [sequence](../structural/sequence.md) (password reset) |
 
-Coverage check: FR-01 to FR-15, FR-18, FR-19, FR-23 and FR-24 each appear in at least one use case, and all 16 use cases appear in the SRS traceability matrix (specifications.md §8). FR-16, FR-17 and FR-20 were withdrawn in v0.5.
+Coverage check: FR-01 to FR-15, FR-18, FR-19, FR-23, FR-24 and FR-25 each appear in at least one use case, and all 17 use cases appear in the SRS traceability matrix (specifications.md §8). FR-16, FR-17 and FR-20 were withdrawn in v0.5.

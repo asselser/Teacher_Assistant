@@ -312,3 +312,25 @@ export function buildLessonPlan({ subject, grade, topic, language }) {
     modules: buildLessonModules({ subject, grade, topic, language })
   };
 }
+
+// Converts a plan from the API (GET /api/lesson-plans/:id) to the editable content shape that
+// PUT /api/lesson-plans/:id and the AI assistant use. Plans saved before the ҚМЖ layout have no
+// phase, so their stages count as the middle of the lesson.
+export function lessonPlanContent(lessonPlan) {
+  return {
+    curriculumObjectives: lessonPlan.curriculumObjectives ?? '',
+    lessonGoal: lessonPlan.lessonGoal ?? '',
+    homework: lessonPlan.homework ?? '',
+    modules: lessonPlan.modules.map((module) => ({
+      phase: module.phase ?? 'MIDDLE',
+      title: module.title,
+      thinkingLevel: module.thinkingLevel ?? '',
+      objectives: module.objectives ?? '',
+      minutes: module.durationMinutes,
+      teacherActivity: module.activity,
+      studentActivity: module.studentActivity ?? '',
+      assessment: module.assessment ?? '',
+      resources: module.resources ?? ''
+    }))
+  };
+}

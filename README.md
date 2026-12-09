@@ -20,6 +20,7 @@ Student: Shattyk Rahmetolla, Assel Sergazy
 | Backend API (Node.js, PostgreSQL + Prisma) және JWT аутентификациясы (FR-07…FR-09) | ✅ Дайын |
 | Құпиясөзді email сілтемесі арқылы қалпына келтіру (FR-23, FR-24) | ⏳ Жоспарланған (v0.3-тен алынып тасталды) |
 | ҚМЖ-ны жасау кезінде сақтау, тізімдеу, көру және өшіру (FR-10, FR-13, FR-19) | ✅ API және интерфейс дайын |
+| **ЖИ көмекші (FR-25)**: жүктеп алмас бұрын дайын ҚМЖ-ға мұғалімнің сұрауы бойынша Claude арқылы өзгеріс енгізу және соңғы өзгерісті болдырмау | ✅ **Дайын** (`ANTHROPIC_API_KEY` қажет) |
 | **Жоба аясын тек ҚМЖ-мен шектеу (v0.5.0)**: викторина мен флэш-карта кестелері алынды, құжаттар мен диаграммалар жаңартылды | ✅ **Дайын, осы нұсқа** |
 | Презентация, жұмыс парағы, викторина/ойындар және оқушы аккаунттары | ❌ Жоба аясына кірмейді |
 
@@ -64,7 +65,7 @@ Run the built-in Node.js test runner from the project root:
 npm test
 ```
 
-Latest test run: **32 tests passed, 0 failed**. The suite covers shared input validation, the ҚМЖ template, lesson-plan ID validation and ownership-scoped plan operations, the in-memory API rate limiter, access-token issue/verification, HTTP route behaviour of the real API server (401 without a token, 400 field errors, 415/400 for bad bodies, 404 for unknown routes), mocked frontend API requests, and matching Kazakh/Russian/English translation keys. None of the tests needs a database.
+Latest test run: **41 tests passed, 0 failed**. The suite covers shared input validation, the ҚМЖ template, lesson-plan ID validation and ownership-scoped plan operations, the AI assistant with a fake Claude client and plan-content validation, the in-memory API rate limiter, access-token issue/verification, HTTP route behaviour of the real API server (401 without a token, 400 field errors, 415/400 for bad bodies, 404 for unknown routes), mocked frontend API requests, and matching Kazakh/Russian/English translation keys. None of the tests needs a database.
 
 ### Database setup
 
@@ -76,7 +77,7 @@ The relational design (Deliverable 2, release `v0.2.0`) targets **PostgreSQL 16*
    docker run --name teacher-assistant-db -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=teacher_assistant -p 5432:5432 -d postgres:16
    ```
 
-2. Copy `.env.example` to `.env`, adjust `DATABASE_URL`, and set `JWT_SECRET` to at least 32 random characters.
+2. Copy `.env.example` to `.env`, adjust `DATABASE_URL`, and set `JWT_SECRET` to at least 32 random characters. Set `ANTHROPIC_API_KEY` to enable the AI assistant.
 3. Install dependencies and apply the schema:
 
    ```sh
@@ -86,15 +87,15 @@ The relational design (Deliverable 2, release `v0.2.0`) targets **PostgreSQL 16*
    npm run db:seed       # load fictional sample data from prisma/seed.sql
    ```
 
-The API stores accounts, refresh tokens, each teacher's subjects, and generated lesson plans with their ordered modules in this database. The planner's **My plans** view lists, opens, and deletes eligible saved drafts. The seed users cannot sign in because their password hashes are placeholders; create a new account instead.
+The API stores accounts, refresh tokens, each teacher's subjects, and generated lesson plans with their ordered modules in this database. The planner's **My plans** view lists, opens, and deletes eligible saved drafts. Under every generated or opened plan, the **AI assistant** panel lets the teacher describe a change in their own words; Claude edits the plan, the API validates and saves it, and **Undo last change** restores the previous version. The seed users cannot sign in because their password hashes are placeholders; create a new account instead.
 
 ### Known limitations
 
 - The authentication rate limiter is in memory: it resets when the API restarts and is not shared across API processes. Behind the Vite proxy, development requests share the proxy's client address.
-- Lesson plans use fixed templates, not an AI model; generated content is not verified against curriculum standards.
+- Lesson plans are generated from fixed templates; generated content is not verified against curriculum standards. The AI assistant uses Claude only to edit a saved plan: it needs `ANTHROPIC_API_KEY`, each request is a paid API call, and its changes are checked for structure, not accuracy, so review them before printing.
 - The production deployment targets Render (`render.yaml`). The API binds to `0.0.0.0` only when Render sets the `PORT` variable; locally it stays on `127.0.0.1`. On Render every request arrives through Render's proxy, so the in-memory sign-in rate limit is shared by all users.
 - How AI assistants were used, and how their output was checked and corrected, is recorded in [docs/ai-usage.md](./docs/ai-usage.md).
-- `npm test` runs 32 Node.js tests: unit tests plus HTTP route tests that answer before the database is queried. It does not include automated browser tests or live PostgreSQL integration tests. `npm run build` checks the Vite production bundle.
+- `npm test` runs 41 Node.js tests: unit tests plus HTTP route tests that answer before the database is queried. It does not include automated browser tests or live PostgreSQL integration tests. `npm run build` checks the Vite production bundle.
 - The generated preview is held in browser memory and clears on refresh; reopen its persisted copy from **My plans**.
 
 ### Repository map
@@ -102,7 +103,7 @@ The API stores accounts, refresh tokens, each teacher's subjects, and generated 
 | Path | Purpose |
 | --- | --- |
 | `frontend/` | React + Vite lesson-plan generator (`app.jsx`, `apiClient.js`, `index.html`, `styles.css`, `translations.js` for Kazakh/Russian/English text) |
-| `server/` | Node.js API: routes and auth middleware (`index.js`), `authService.js`, `tokenService.js`, `lessonPlanService.js`, `subjectService.js`, `rateLimiter.js` |
+| `server/` | Node.js API: routes and auth middleware (`index.js`), `authService.js`, `tokenService.js`, `lessonPlanService.js`, `assistantService.js` (AI assistant), `subjectService.js`, `rateLimiter.js` |
 | `shared/` | Validation rules and lesson-plan templates used by both the frontend and the API |
 | `vite.config.js` | Vite root and `/api` proxy to the local API server |
 | `docs/erd.pdf`, `docs/erd.png`, `docs/erd.svg` | Crow's Foot ERD |

@@ -68,6 +68,20 @@ test('a lesson-plan id that is not a UUID returns 400', async () => {
   assert.ok(payload.fieldErrors.id);
 });
 
+test('editing routes require sign-in and a UUID plan id', async () => {
+  const planPath = '/api/lesson-plans/8e4a9d11-2b64-4fe9-98ea-772f1f62ce45';
+  for (const [method, path] of [['PUT', planPath], ['POST', `${planPath}/assistant`]]) {
+    const { status, payload } = await request(path, { method, body: {} });
+    assert.equal(status, 401, `${method} ${path}`);
+    assert.equal(payload.error, 'signInRequired');
+  }
+  for (const [method, path] of [['PUT', '/api/lesson-plans/not-a-uuid'], ['POST', '/api/lesson-plans/not-a-uuid/assistant']]) {
+    const { status, payload } = await request(path, { method, body: {} });
+    assert.equal(status, 400, `${method} ${path}`);
+    assert.ok(payload.fieldErrors.id);
+  }
+});
+
 test('unknown API routes return 404 as JSON', async () => {
   const { status, payload } = await request('/api/does-not-exist');
   assert.equal(status, 404);

@@ -18,15 +18,25 @@ import { createRateLimiter } from './rateLimiter.js';
 import { assertTokenConfiguration, accessTokenLifetimeSeconds, refreshTokenLifetimeSeconds, verifyAccessToken } from './tokenService.js';
 import * as authService from './authService.js';
 import { assignSubject, currentSubject, listCurriculumSubjects, resolveSubject, toPublicSubject } from './subjectService.js';
-import { createLessonPlan, deleteLessonPlan, findLessonPlan, listLessonPlans } from './lessonPlanService.js';
 import {
+  createLessonPlan,
+  deleteLessonPlan,
+  findLessonPlan,
+  listLessonPlans,
+  toLessonPlanContent,
+  updateLessonPlanContent
+} from './lessonPlanService.js';
+import { editLessonPlanWithAssistant } from './assistantService.js';
+import {
+  validateAssistantInstruction,
+  validateLessonPlanContent,
   validateLessonRequest,
   validateLessonPlanId,
   validateRegistration,
   validateSignIn,
   validateSubjectInput
 } from '../shared/validation.js';
-import { buildLessonPlan } from '../shared/lessonTemplates.js';
+import { buildLessonPlan, supportedLanguages } from '../shared/lessonTemplates.js';
 
 // In production the built frontend is served from frontend/dist alongside the API.
 const distDir = join(fileURLToPath(import.meta.url), '../../frontend/dist');
@@ -55,6 +65,10 @@ const refreshCookieName = 'ta_refresh';
 const refreshCookiePath = '/api/auth';
 const secureCookies = process.env.COOKIE_SECURE === 'true';
 const authRateLimit = createRateLimiter({ limit: 100, windowMs: 60 * 1000 });
+// Each assistant request is a paid Claude API call, so teachers get a smaller per-user budget.
+const assistantRateLimit = createRateLimiter({ limit: 10, windowMs: 60 * 1000 });
+// A whole edited plan in Cyrillic is larger than the default 10 000-character body limit.
+const planContentMaxBytes = 60_000;
 
 function refreshCookie(token, maxAgeSeconds) {
   return serializeCookie(refreshCookieName, token, { maxAgeSeconds, path: refreshCookiePath, secure: secureCookies });
@@ -178,22 +192,63 @@ const routes = {
   }
 };
 
+function requireValidPlanId(id) {
+  const idError = validateLessonPlanId(id);
+  if (idError) throw new RequestError(400, 'checkFields', { fieldErrors: { id: idError } });
+}
+
 function lessonPlanRoute(method, pathname) {
+  const assistantMatch = pathname.match(/^\/api\/lesson-plans\/([^/]+)\/assistant$/);
+  if (assistantMatch && method === 'POST') {
+    // The AI assistant edits the saved plan and returns it with a short reply for the teacher.
+    return async (request, response) => {
+      const planId = assistantMatch[1];
+      requireValidPlanId(planId);
+      const user = await requireUser(request);
+      const { allowed, retryAfterSeconds } = assistantRateLimit(user.id);
+      if (!allowed) throw new RequestError(429, 'tooManyRequests', { headers: { 'Retry-After': String(retryAfterSeconds) } });
+      const body = await readJsonBody(request);
+      const { value: instruction, error } = validateAssistantInstruction(body.instruction);
+      if (error) throw new RequestError(400, 'checkFields', { fieldErrors: { instruction: error } });
+      const language = supportedLanguages.includes(body.language) ? body.language : 'kk';
+
+      const lessonPlan = await findLessonPlan(user.id, planId);
+      if (lessonPlan.status !== 'DRAFT') throw new RequestError(409, 'lessonPlanNotEditable');
+      const { reply, content } = await editLessonPlanWithAssistant({
+        lessonPlan,
+        content: toLessonPlanContent(lessonPlan),
+        instruction,
+        language
+      });
+      const updatedPlan = await updateLessonPlanContent(user.id, planId, content);
+      sendJson(response, 200, { lessonPlan: updatedPlan, reply });
+    };
+  }
+
   const match = pathname.match(/^\/api\/lesson-plans\/([^/]+)$/);
   if (!match) return null;
 
   if (method === 'GET') {
     return async (request, response) => {
-      const idError = validateLessonPlanId(match[1]);
-      if (idError) throw new RequestError(400, 'checkFields', { fieldErrors: { id: idError } });
+      requireValidPlanId(match[1]);
       const user = await requireUser(request);
       sendJson(response, 200, { lessonPlan: await findLessonPlan(user.id, match[1]) });
     };
   }
+  if (method === 'PUT') {
+    // Saves edited content, for example when the teacher undoes an assistant change.
+    return async (request, response) => {
+      requireValidPlanId(match[1]);
+      const user = await requireUser(request);
+      const body = await readJsonBody(request, { maxBytes: planContentMaxBytes });
+      const { values, error } = validateLessonPlanContent(body.content);
+      if (error) throw new RequestError(400, 'checkFields', { fieldErrors: { content: error } });
+      sendJson(response, 200, { lessonPlan: await updateLessonPlanContent(user.id, match[1], values) });
+    };
+  }
   if (method === 'DELETE') {
     return async (request, response) => {
-      const idError = validateLessonPlanId(match[1]);
-      if (idError) throw new RequestError(400, 'checkFields', { fieldErrors: { id: idError } });
+      requireValidPlanId(match[1]);
       const user = await requireUser(request);
       await deleteLessonPlan(user.id, match[1]);
       sendEmpty(response, 204);

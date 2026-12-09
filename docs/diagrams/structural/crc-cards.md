@@ -110,9 +110,17 @@ CRC (Class, Responsibilities, Collaborators) cards list what each class knows an
 
 | Class | Responsibilities | Collaborators |
 | --- | --- | --- |
-| **LessonPlanService** | Orchestrate lesson-plan generation and persistence, author-scoped list/read/delete, plus planned editing, status changes and objective linking. Check ownership and return `404` for another teacher's plan. | Prisma, LessonPlan, LessonPlanModule, Subject |
+| **LessonPlanService** | Orchestrate lesson-plan generation and persistence, author-scoped list/read/delete, replacing a draft's content (AI assistant and undo), plus planned editing, status changes and objective linking. Check ownership and return `404` for another teacher's plan. | Prisma, LessonPlan, LessonPlanModule, Subject |
 
 *Single responsibility:* application workflow for lesson plans. Implemented operations live in `server/lessonPlanService.js` and `server/index.js`; author-scoped routes filter by the authenticated user. Editing, status changes, objective linking and the separate repository abstraction remain Planned.
+
+### AssistantService
+
+| Class | Responsibilities | Collaborators |
+| --- | --- | --- |
+| **AssistantService** | Send a saved plan and the teacher's instruction to Claude with a JSON schema for the answer. Map refusals, rate limits, missing credentials and API failures to error codes. Validate the returned plan with the shared content rules before anything is saved. | Claude API (Anthropic SDK), LessonPlanService, shared validation |
+
+*Single responsibility:* talk to the AI model. Saving stays in **LessonPlanService** (`updateLessonPlanContent`), so the same save path serves both the assistant and **Undo**. Status: Implemented (`server/assistantService.js`, FR-25).
 
 ### LessonPlanGenerator
 
@@ -153,6 +161,7 @@ CRC (Class, Responsibilities, Collaborators) cards list what each class knows an
 | User, AuthService, TokenService, AuthMiddleware | UC-04, UC-05, UC-06, UC-16 | FR-07, FR-08, FR-09, FR-18 |
 | PasswordResetService, Mailer | UC-19, UC-20 | FR-23, FR-24 |
 | LessonPlan, LessonPlanModule, LessonPlanService, LessonPlanRepository | UC-07, UC-08, UC-09, UC-10, UC-17 | FR-10, FR-11, FR-12, FR-13, FR-19 |
+| AssistantService, LessonPlanService, ApiClient | UC-21 | FR-25 |
 | LessonPlanGenerator, ContentServiceClient, ApiClient | UC-01, UC-02, UC-03 | FR-01 to FR-06 |
 | LearningObjective, Subject | UC-11 | FR-14 |
 | ClassGroup | UC-12 | FR-15 |

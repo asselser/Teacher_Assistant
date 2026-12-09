@@ -1,6 +1,6 @@
 // Shared by the React frontend and the API server so both apply the same rules.
 // Validators return error codes; the frontend turns each code into text in the chosen language.
-import { supportedLanguages } from './lessonTemplates.js';
+import { lessonPhases, supportedLanguages } from './lessonTemplates.js';
 
 export const gradeOptions = Array.from({ length: 11 }, (_, offset) => String(offset + 1));
 
@@ -85,4 +85,86 @@ export function validateLessonRequest(input) {
 
 export function validateLessonPlanId(id) {
   return typeof id === 'string' && uuidPattern.test(id) ? '' : 'planIdInvalid';
+}
+
+// Limits for a teacher's (or the AI assistant's) edited ҚМЖ content.
+export const assistantInstructionMaxLength = 1000;
+export const planTextMaxLength = 2000;
+export const curriculumObjectivesMaxLength = 300;
+export const stageTitleMaxLength = 120;
+export const thinkingLevelMaxLength = 30;
+export const stageCountRange = { min: 1, max: 12 };
+export const stageMinutesRange = { min: 1, max: 90 };
+export const lessonMinutesRange = { min: 10, max: 180 };
+
+export function validateAssistantInstruction(value) {
+  const instruction = readText(value);
+  if (!instruction) return { value: '', error: 'instructionRequired' };
+  if (instruction.length > assistantInstructionMaxLength) return { value: '', error: 'instructionTooLong' };
+  return { value: instruction, error: '' };
+}
+
+function readPlanText(value, maxLength, { optional = false } = {}) {
+  const text = readText(value);
+  if (!text) return optional ? { text: '', isValid: true } : { text: '', isValid: false };
+  return { text, isValid: text.length <= maxLength };
+}
+
+function validateStage(input) {
+  if (!input || typeof input !== 'object') return null;
+  const phase = lessonPhases.includes(input.phase) ? input.phase : null;
+  const minutes = Number(input.minutes);
+  const fields = {
+    title: readPlanText(input.title, stageTitleMaxLength),
+    thinkingLevel: readPlanText(input.thinkingLevel, thinkingLevelMaxLength, { optional: true }),
+    objectives: readPlanText(input.objectives, planTextMaxLength),
+    teacherActivity: readPlanText(input.teacherActivity, planTextMaxLength),
+    studentActivity: readPlanText(input.studentActivity, planTextMaxLength, { optional: true }),
+    assessment: readPlanText(input.assessment, planTextMaxLength, { optional: true }),
+    resources: readPlanText(input.resources, planTextMaxLength, { optional: true })
+  };
+  const isValidMinutes = Number.isInteger(minutes) && minutes >= stageMinutesRange.min && minutes <= stageMinutesRange.max;
+  if (!phase || !isValidMinutes || Object.values(fields).some((field) => !field.isValid)) return null;
+  return {
+    phase,
+    minutes,
+    ...Object.fromEntries(Object.entries(fields).map(([name, field]) => [name, field.text]))
+  };
+}
+
+// Validates a whole edited plan: header texts, homework and the ordered stages.
+// Returns { values, error } where error is a single code describing the first problem.
+export function validateLessonPlanContent(input) {
+  const header = {
+    curriculumObjectives: readPlanText(input?.curriculumObjectives, curriculumObjectivesMaxLength),
+    lessonGoal: readPlanText(input?.lessonGoal, planTextMaxLength),
+    homework: readPlanText(input?.homework, planTextMaxLength)
+  };
+  if (Object.values(header).some((field) => !field.isValid)) return { values: null, error: 'planContentInvalid' };
+
+  const rawModules = Array.isArray(input?.modules) ? input.modules : [];
+  if (rawModules.length < stageCountRange.min || rawModules.length > stageCountRange.max) {
+    return { values: null, error: 'planStagesInvalid' };
+  }
+  const modules = rawModules.map(validateStage);
+  if (modules.some((module) => module === null)) return { values: null, error: 'planStagesInvalid' };
+  // Stages must stay in lesson order: beginning, then middle, then end.
+  const phaseOrder = modules.map((module) => lessonPhases.indexOf(module.phase));
+  if (phaseOrder.some((order, index) => index > 0 && order < phaseOrder[index - 1])) {
+    return { values: null, error: 'planStagesInvalid' };
+  }
+  const totalMinutes = modules.reduce((total, module) => total + module.minutes, 0);
+  if (totalMinutes < lessonMinutesRange.min || totalMinutes > lessonMinutesRange.max) {
+    return { values: null, error: 'planDurationInvalid' };
+  }
+
+  return {
+    values: {
+      curriculumObjectives: header.curriculumObjectives.text,
+      lessonGoal: header.lessonGoal.text,
+      homework: header.homework.text,
+      modules
+    },
+    error: ''
+  };
 }

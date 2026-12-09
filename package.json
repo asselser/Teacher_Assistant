@@ -17,6 +17,7 @@
     "db:seed": "prisma db execute --file prisma/seed.sql --schema prisma/schema.prisma"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.18.0",
     "@prisma/client": "6.19.3",
     "bcryptjs": "^3.0.3",
     "react": "^19.0.0",
