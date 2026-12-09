@@ -93,6 +93,30 @@ export const translations = {
         print: 'Басып шығару'
       }
     },
+    assistant: {
+      title: 'ЖИ көмекші',
+      intro: 'Жүктеп алмас бұрын ҚМЖ-ға қандай өзгеріс керек екенін жазыңыз. Көмекші жоспарды түзетіп, сақтайды.',
+      conversationLabel: 'ЖИ көмекшімен сөйлесу',
+      teacherRole: 'Сіз',
+      assistantRole: 'Көмекші',
+      emptyConversation: 'Әзірге өзгеріс жоқ. Төмендегі үлгілердің бірін таңдаңыз немесе өз сұрауыңызды жазыңыз.',
+      suggestionsLabel: 'Сұрау үлгілері',
+      suggestions: [
+        'Үй тапсырмасын жеңілдетіп, екі деңгейге бөл.',
+        'Сабақтың ортасына топтық жұмысқа арналған саралау тапсырмасын қос.',
+        'Бағалау критерийлерін нақтырақ жаз.'
+      ],
+      instructionLabel: 'Не өзгерту керек?',
+      instructionPlaceholder: 'Мысалы: «Сергіту сәтін қосып, 2-кезеңді 5 минутқа қысқарт»',
+      instructionHint: '1000 таңбаға дейін.',
+      send: 'Өзгерту',
+      sending: 'Көмекші жоспарды түзетіп жатыр...',
+      undo: 'Соңғы өзгерісті болдырмау',
+      undoing: 'Болдырмау...',
+      applied: 'ҚМЖ жаңартылды және сақталды.',
+      undone: 'Соңғы өзгеріс болдырылмады. Алдыңғы нұсқа сақталды.',
+      failed: 'Өзгерту мүмкін болмады: {reason}'
+    },
     status: {
       checking: 'Аккаунт тексерілуде...',
       authIntro: 'Мұғалім аккаунтын ашыңыз немесе бар аккаунтпен кіріңіз.',
@@ -121,6 +145,17 @@ export const translations = {
       sessionFailed: 'Аккаунтты тексеру мүмкін болмады. {reason}'
     },
     errors: {
+      instructionRequired: 'Не өзгерту керек екенін жазыңыз.',
+      instructionTooLong: 'Сұрау 1000 таңбадан аспауы керек.',
+      planContentInvalid: 'Жоспар мәтіндері бос немесе тым ұзын.',
+      planStagesInvalid: 'Сабақ кезеңдері дұрыс емес.',
+      planDurationInvalid: 'Сабақ ұзақтығы 10–180 минут болуы керек.',
+      lessonPlanNotEditable: 'Бұл жоспарды өзгерту мүмкін емес.',
+      assistantUnavailable: 'ЖИ көмекші қосылмаған. Әкімшіге хабарласыңыз.',
+      assistantBusy: 'ЖИ көмекші қазір бос емес. Бір минуттан кейін қайталаңыз.',
+      assistantRefused: 'Көмекші бұл сұрауды орындай алмайды. Басқаша жазып көріңіз.',
+      assistantFailed: 'Көмекші жарамды жоспар қайтара алмады. Қайталап көріңіз.',
+      requestTooLarge: 'Сұрау тым үлкен.',
       firstNameInvalid: '50 таңбаға дейін атыңызды жазыңыз.',
       lastNameInvalid: '50 таңбаға дейін тегіңізді жазыңыз.',
       emailInvalid: 'Дұрыс email жазыңыз.',
@@ -247,6 +282,30 @@ export const translations = {
         print: 'Распечатать'
       }
     },
+    assistant: {
+      title: 'ИИ-помощник',
+      intro: 'Напишите, что изменить в КСП перед скачиванием. Помощник исправит план и сохранит его.',
+      conversationLabel: 'Диалог с ИИ-помощником',
+      teacherRole: 'Вы',
+      assistantRole: 'Помощник',
+      emptyConversation: 'Изменений пока нет. Выберите пример ниже или напишите свою просьбу.',
+      suggestionsLabel: 'Примеры запросов',
+      suggestions: [
+        'Упрости домашнее задание и раздели его на два уровня.',
+        'Добавь в середину урока дифференцированное задание для групповой работы.',
+        'Сделай критерии оценивания конкретнее.'
+      ],
+      instructionLabel: 'Что изменить?',
+      instructionPlaceholder: 'Например: «Добавь физминутку и сократи 2-й этап до 5 минут»',
+      instructionHint: 'До 1000 символов.',
+      send: 'Изменить',
+      sending: 'Помощник исправляет план...',
+      undo: 'Отменить последнее изменение',
+      undoing: 'Отмена...',
+      applied: 'КСП обновлён и сохранён.',
+      undone: 'Последнее изменение отменено. Предыдущая версия сохранена.',
+      failed: 'Не удалось изменить: {reason}'
+    },
     status: {
       checking: 'Проверяем аккаунт...',
       authIntro: 'Создайте аккаунт учителя или войдите, если он уже есть.',
@@ -275,6 +334,17 @@ export const translations = {
       sessionFailed: 'Не удалось проверить аккаунт. {reason}'
     },
     errors: {
+      instructionRequired: 'Напишите, что нужно изменить.',
+      instructionTooLong: 'Запрос не должен быть длиннее 1000 символов.',
+      planContentInvalid: 'Тексты плана пустые или слишком длинные.',
+      planStagesInvalid: 'Этапы урока заданы неверно.',
+      planDurationInvalid: 'Урок должен длиться от 10 до 180 минут.',
+      lessonPlanNotEditable: 'Этот план нельзя изменить.',
+      assistantUnavailable: 'ИИ-помощник не подключён. Обратитесь к администратору.',
+      assistantBusy: 'ИИ-помощник сейчас занят. Повторите через минуту.',
+      assistantRefused: 'Помощник не может выполнить этот запрос. Попробуйте сформулировать иначе.',
+      assistantFailed: 'Помощник не смог вернуть корректный план. Попробуйте ещё раз.',
+      requestTooLarge: 'Запрос слишком большой.',
       firstNameInvalid: 'Введите имя до 50 символов.',
       lastNameInvalid: 'Введите фамилию до 50 символов.',
       emailInvalid: 'Введите корректный email.',
@@ -398,6 +468,30 @@ export const translations = {
         print: 'Print'
       }
     },
+    assistant: {
+      title: 'AI assistant',
+      intro: 'Tell the assistant what to change in the plan before you download it. It edits the plan and saves it.',
+      conversationLabel: 'Conversation with the AI assistant',
+      teacherRole: 'You',
+      assistantRole: 'Assistant',
+      emptyConversation: 'No changes yet. Pick an example below or write your own request.',
+      suggestionsLabel: 'Example requests',
+      suggestions: [
+        'Make the homework easier and split it into two levels.',
+        'Add a differentiated group task to the middle of the lesson.',
+        'Make the assessment criteria more specific.'
+      ],
+      instructionLabel: 'What should change?',
+      instructionPlaceholder: 'For example: "Add a short movement break and cut stage 2 to 5 minutes"',
+      instructionHint: 'Up to 1000 characters.',
+      send: 'Apply change',
+      sending: 'The assistant is editing the plan...',
+      undo: 'Undo last change',
+      undoing: 'Undoing...',
+      applied: 'The plan was updated and saved.',
+      undone: 'The last change was undone. The previous version is saved.',
+      failed: 'Could not apply the change: {reason}'
+    },
     status: {
       checking: 'Checking your account...',
       authIntro: 'Create a teacher account, or sign in if you already have one.',
@@ -426,6 +520,17 @@ export const translations = {
       sessionFailed: 'Could not check your account. {reason}'
     },
     errors: {
+      instructionRequired: 'Write what should change.',
+      instructionTooLong: 'Keep the request under 1000 characters.',
+      planContentInvalid: 'The plan texts are empty or too long.',
+      planStagesInvalid: 'The lesson stages are not valid.',
+      planDurationInvalid: 'The lesson must last 10 to 180 minutes.',
+      lessonPlanNotEditable: 'This lesson plan cannot be edited.',
+      assistantUnavailable: 'The AI assistant is not set up. Contact the administrator.',
+      assistantBusy: 'The AI assistant is busy. Try again in a minute.',
+      assistantRefused: 'The assistant cannot do this request. Try wording it differently.',
+      assistantFailed: 'The assistant could not return a valid plan. Try again.',
+      requestTooLarge: 'The request is too large.',
       firstNameInvalid: 'Enter a first name up to 50 characters.',
       lastNameInvalid: 'Enter a last name up to 50 characters.',
       emailInvalid: 'Enter a valid email address.',

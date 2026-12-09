@@ -6,7 +6,7 @@ The frontend uses React and Vite. The API is a Node.js server (Node.js 22.9 or n
 
 1. Start PostgreSQL 16 or newer. On macOS, [Postgres.app](https://postgresapp.com/) works without configuration (tested with PostgreSQL 19); on first connection, allow the terminal in the Postgres.app permission dialog. Docker also works (see `README.md`).
 2. Create the database, for example `createdb teacher_assistant` (Postgres.app puts `createdb` in `/Applications/Postgres.app/Contents/Versions/latest/bin`).
-3. Copy `.env.example` to `.env`, set `DATABASE_URL` (with Postgres.app: `postgresql://<your macOS user>@localhost:5432/teacher_assistant?schema=public`) and set `JWT_SECRET` to at least 32 random characters.
+3. Copy `.env.example` to `.env`, set `DATABASE_URL` (with Postgres.app: `postgresql://<your macOS user>@localhost:5432/teacher_assistant?schema=public`) and set `JWT_SECRET` to at least 32 random characters. For the AI assistant, also set `ANTHROPIC_API_KEY` (a Claude API key from the Claude Console); without it the rest of the app works and the assistant reports that it is not set up.
 4. Install dependencies, apply migrations and seed data, then start both servers:
 
 ```sh
@@ -51,7 +51,8 @@ Supported languages (`kk`, `ru`, `en`), translated names for the seed subjects k
 | `index.js` | API gateway: routes, `requireUser` (AuthMiddleware: Bearer JWT → active user), the auth rate limit, and error responses `{ error, fieldErrors }` with codes. |
 | `authService.js` | AuthService: register (bcrypt cost 12), login with lockout (5 failures in 15 min → `423` for 15 min), `403` for inactive users, refresh, logout. |
 | `tokenService.js` | TokenService: HS256 access JWT (15 min) signed with `JWT_SECRET`; refresh tokens (7 days) stored as SHA-256 hashes in `refresh_tokens`, rotated on every use; reusing a rotated token revokes all of the user's tokens. |
-| `lessonPlanService.js` | Creates saved plans and ordered modules, lists and reads plans for their author, and deletes eligible drafts. |
+| `lessonPlanService.js` | Creates saved plans and ordered modules, lists and reads plans for their author, replaces a draft's texts and stages (`updateLessonPlanContent`, one nested write), and deletes eligible drafts. |
+| `assistantService.js` | AssistantService: sends a saved plan and the teacher's instruction to Claude (`claude-opus-5-5` through `@anthropic-ai/sdk`, JSON-schema output, server-side refusal fallback) and validates the returned plan with `validateLessonPlanContent` before it is saved. Needs `ANTHROPIC_API_KEY`; without it the route answers `503 assistantUnavailable`. |
 | `subjectService.js` | Curriculum subject list, custom subjects (`CUSTOM_` codes), and the teacher's current subject (latest `teacher_subjects.assigned_at`). |
 | `rateLimiter.js` | In-memory fixed window: 100 requests per minute per client address on `/api/auth/*` (`429`). |
 | `http.js`, `prisma.js` | JSON/cookie helpers and the shared Prisma client. |
@@ -70,6 +71,8 @@ Supported languages (`kk`, `ru`, `en`), translated names for the seed subjects k
 | `POST /api/lesson-plans/generate` | `200` | Bearer access token; generates and saves a `DRAFT` plan and its modules. |
 | `GET /api/lesson-plans` | `200` | Bearer access token; lists the teacher's plans newest first. |
 | `GET /api/lesson-plans/:id` | `200` | Bearer access token; reads only the teacher's own plan. |
+| `PUT /api/lesson-plans/:id` | `200` | Bearer access token; replaces the author's draft texts and stages with `{ content }` (used by the assistant's **Undo**). Body limit 60 000 characters. |
+| `POST /api/lesson-plans/:id/assistant` | `200` | Bearer access token; `{ instruction, language }`. Claude edits the author's draft, which is validated and saved; returns `{ lessonPlan, reply }`. At most 10 requests per minute per teacher. Errors: `400`, `404`, `409`, `422` (refusal), `429`, `502` (invalid answer or API error), `503` (no API key). |
 | `DELETE /api/lesson-plans/:id` | `204` | Bearer access token; deletes only the author's unscheduled draft. |
 
 Protected routes use `Authorization: Bearer <access-token>`. Plan IDs must be UUIDs; malformed IDs return `400`, missing or other-owner plans return `404`, and plans that cannot be deleted return `409`. API errors use `{ error, fieldErrors }`. The refresh token is only ever in an HttpOnly, `SameSite=Strict` cookie with `Path=/api/auth`; the access token is returned in the JSON body.
@@ -84,7 +87,7 @@ Defines design tokens, typography, educational color contrast, the single lesson
 
 ### `frontend/app.jsx`
 
-Mounts the React application. `App` owns the language (shared through `LanguageContext`), restores the session with `POST /api/auth/refresh`, and shows either `AuthPage` (create account / sign in) or `PlannerPage`. `LanguageSwitcher` in the header changes the language. `SubjectPicker` offers the subjects from `GET /api/subjects` plus "Other", which reveals a text field. The planner saves default subjects immediately, validates subject, grade, and topic, saves generated plans through the API, and rebuilds the preview when the language changes. Its **My plans** view loads, opens and confirms deletion of saved drafts. Status messages are stored as `{ key, params }` so they re-render in the current language.
+Mounts the React application. `App` owns the language (shared through `LanguageContext`), restores the session with `POST /api/auth/refresh`, and shows either `AuthPage` (create account / sign in) or `PlannerPage`. `LanguageSwitcher` in the header changes the language. `SubjectPicker` offers the subjects from `GET /api/subjects` plus "Other", which reveals a text field. The planner saves default subjects immediately, validates subject, grade, and topic, saves generated plans through the API, and rebuilds the preview when the language changes. Its **My plans** view loads, opens and confirms deletion of saved drafts. `PlanAssistant` sits under the generated plan and under an opened saved plan: the teacher types a change (or picks an example), the panel calls the assistant route, replaces the shown plan with the saved result, lists the exchange in a `role="log"` conversation, and keeps earlier versions so **Undo last change** can restore them with `PUT`. After an assistant change the generated preview is no longer rebuilt when the language changes. Status messages are stored as `{ key, params }` so they re-render in the current language.
 
 ### `frontend/apiClient.js`
 
@@ -187,11 +190,11 @@ After editing:
 - A custom subject typed in the planner is saved only when a lesson plan is generated; leaving the page before that keeps the previous subject. Custom subjects become rows in the shared `subjects` table.
 - The auth rate limit is kept in memory, so it resets on restart and is not shared between API processes. Behind the Vite proxy every browser has the proxy's address, so the limit is effectively global in development.
 - Production runs on Render from `render.yaml`: one Node process serves `frontend/dist` and the API over HTTPS with `COOKIE_SECURE=true`, and `npm run db:migrate` runs on every start. The build installs devDependencies explicitly (`npm install --include=dev`) because `NODE_ENV=production` would otherwise skip `vite`. `prisma/seed.sql` is not run there; curriculum subjects come from migration `20261208140000_curriculum_subjects`. Proxy headers are not trusted, so the sign-in rate limit sees Render's proxy address and is shared by all users.
-- Lesson plans come from fixed templates, not from an AI model; only the topic, subject, and grade change between plans.
+- Lesson plans are generated from fixed templates; only the topic, subject, and grade change between plans. The AI assistant (FR-25) is the only part that uses an AI model: it needs `ANTHROPIC_API_KEY`, every request is a paid Claude API call (a plan edit typically takes several seconds), and its output is checked for structure and length only, so the teacher must review it. Its conversation and undo history are React state and reset on reload or when another plan is opened. The per-teacher limit of 10 requests per minute is kept in memory.
 - Errors for malformed API requests (`invalidJson`, `notFound`, and similar) fall back to a generic translated message.
 - The API uses `users`, `refresh_tokens`, `subjects`, `teacher_subjects`, `lesson_plans` and `lesson_plan_modules`. Objectives linked through `lesson_plan_objectives` and the remaining scheduling, editing and publishing workflows are not implemented yet.
 - The ҚМЖ fields the system does not know (unit, present/absent counts) are blank cells to fill in by hand after printing. Curriculum learning objectives are generated from the subject, grade and topic by a fixed template; they are not the official objective codes (e.g. `6.3.2.1`) from the state curriculum. Plans saved before the ҚМЖ migration show only stage titles, goals and teacher actions.
-- `npm test` currently runs 32 Node.js tests: shared validation, the ҚМЖ template, the in-memory rate limiter, access-token logic, lesson-plan service writes/ownership, HTTP route behaviour of `createApiServer()` up to the first database query (`tests/apiRoutes.test.js`), mocked frontend API-client behavior (including a non-JSON reply), and translation-key parity. It does not cover a live PostgreSQL database or browser automation. `npm run build` verifies bundling, not runtime integration.
+- `npm test` currently runs 41 Node.js tests: shared validation, the AI assistant (with a fake Claude client; no real API call) and plan-content updates, the ҚМЖ template, the in-memory rate limiter, access-token logic, lesson-plan service writes/ownership, HTTP route behaviour of `createApiServer()` up to the first database query (`tests/apiRoutes.test.js`), mocked frontend API-client behavior (including a non-JSON reply), and translation-key parity. It does not cover a live PostgreSQL database or browser automation. `npm run build` verifies bundling, not runtime integration.
 
 ## 8. Extension Guidance
 

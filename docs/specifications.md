@@ -6,7 +6,7 @@
 - **Team:** Shattyk Rahmetolla, Assel Sergazy
 - **Document version:** 0.5.0. Supersedes v0.3.0 (Deliverable 3: System Analysis and UML). v0.5 narrows the scope to the short-term lesson plan (ҚМЖ) only: quizzes, flashcards, games, presentations, worksheets and student accounts are removed (FR-16, FR-17 and FR-20 withdrawn).
 - **Current scope:** Lesson-plan generator prototype with teacher accounts (v0.3 auth) and a Kazakh / Russian / English interface
-- **Status:** Prototype. The frontend and a Node.js API on PostgreSQL (Prisma) exist. Implemented API parts: authentication (FR-07 to FR-09), the teacher's subject, lesson-plan generation and persistence (FR-04, FR-10, FR-22), author-scoped listing and retrieval (FR-13), and deletion of eligible drafts (FR-19). Password reset (FR-23, FR-24), editing, publishing, objectives linking and scheduling remain planned.
+- **Status:** Prototype. The frontend and a Node.js API on PostgreSQL (Prisma) exist. Implemented API parts: authentication (FR-07 to FR-09), the teacher's subject, lesson-plan generation and persistence (FR-04, FR-10, FR-22), author-scoped listing and retrieval (FR-13), deletion of eligible drafts (FR-19), and editing a draft ҚМЖ with the AI assistant before printing or downloading it (FR-25). Password reset (FR-23, FR-24), editing, publishing, objectives linking and scheduling remain planned.
 - **Primary artifact:** React web interface for generating lesson plans in three languages
 - **Related documents:** [database-schema.md](./database-schema.md) (ERD and schema), [diagrams/](./diagrams/) (UML), [../development.md](../development.md) (developer guide)
 
@@ -64,6 +64,7 @@ Teacher Assistant is a web application where a teacher picks a subject and topic
 | Accounts and sessions | FR-07 to FR-09 | **Implemented** (Node.js API, PostgreSQL through Prisma, JWT + rotating refresh tokens) |
 | Password reset by email link | FR-23, FR-24 | Planned (removed from the v0.3 implementation) |
 | Save generated plans, list/read a teacher's plans, and delete eligible drafts | FR-10, FR-13, FR-19 | **Implemented** (API and frontend) |
+| Edit a saved ҚМЖ with the AI assistant (Claude) and undo the change | FR-25 | **Implemented** (needs `ANTHROPIC_API_KEY` on the API server) |
 | Edit, publish, archive and schedule lesson plans | FR-11, FR-12, FR-15 | Planned (v0.3+) |
 | Link plans to curriculum objectives, schedule them for classes | FR-14, FR-15 | Planned (v0.3+) |
 | Methodologist (ADMIN) review | FR-18 | Planned (v0.3+) |
@@ -118,6 +119,7 @@ Priority uses MoSCoW: **M**ust, **S**hould, **C**ould, **W**on't (this release).
 | FR-23 | The system shall email a one-time password reset link, valid for 30 minutes, to a registered active account on request, without revealing whether the email is registered. | S | Planned | The sign-in form has a "Forgot your password?" link to a form with one email field. `POST /api/auth/password/forgot` with `{ email, language }` returns `202` for registered and unknown emails alike (an invalid email format returns `400`). For an active account, a random 32-byte token is created, only its SHA-256 hash is stored in a reset-token table (a new migration is needed), older unused links of that user stop working, and an email in the selected language contains `<APP_URL>/#reset=<token>`. A second request within 60 seconds sends no new email. Without `SMTP_HOST` the email is printed in the API console instead of being sent. |
 | FR-24 | The system shall let the holder of a valid reset link set a new password, then end all of that account's sessions. | S | Planned | Opening the link shows a form with the new password and its repetition (same rules as FR-07; a mismatch gives a field-level error before any request). `POST /api/auth/password/reset` with `{ token, password, confirmPassword }` returns `204`, stores the new bcrypt hash, clears the login lockout, marks the link used and revokes every refresh token of the user. An unknown, used or expired link returns `400` (`resetLinkInvalid`), and the UI offers to request a new one. After success the UI shows the sign-in form with "Your password has been updated." The old password then returns `401`. |
 | FR-10 | The system shall save a generated lesson plan for the authenticated teacher as a `DRAFT` with at least one module. | M | **Implemented** | `POST /api/lesson-plans/generate` returns `200` with the generated modules and saved plan. A nested Prisma create writes `lesson_plans` (status `DRAFT`) and ordered `lesson_plan_modules` together; each module stores its phase, thinking level, goal, teacher and student actions, assessment and resources, and the plan stores its generated curriculum objectives, lesson goal and homework. Invalid topic, subject, grade or language returns `400` with `{ error, fieldErrors }`. |
+| FR-25 | The system shall let the author change a `DRAFT` ҚМЖ with an AI assistant before printing or downloading it, by describing the change in their own words, and undo the last change. | S | **Implemented** | Below every generated or opened plan, an **AI assistant** panel has a labelled instruction field (1–1000 characters, field-level error when empty), three example requests, a conversation log (`role="log"`) and a live status line. Sending calls `POST /api/lesson-plans/{id}/assistant` with `{ instruction, language }`; the server sends the plan and the instruction to Claude (`claude-opus-5-5`, structured JSON output), validates the returned plan with the same rules as `PUT` (1–12 stages in START → MIDDLE → END order, 1–90 minutes each, 10–180 minutes in total, non-empty goal and teacher actions, column length limits), saves it in one nested write and returns `200` with `{ lessonPlan, reply }`. The plan on screen is replaced and the reply appears in the log in the interface language. **Undo** sends the previous version with `PUT /api/lesson-plans/{id}` (`{ content }`) and returns `200`. Errors: invalid instruction or content `400`, missing or another teacher's plan `404`, non-draft `409`, Claude refusal `422`, more than 10 assistant requests per minute per teacher or Claude rate limit `429`, an invalid Claude answer or API failure `502`, no `ANTHROPIC_API_KEY` `503`; the plan stays unchanged and the error is announced. Print still prints only the plan. |
 | FR-11 | The system shall let the author edit the topic, grade, duration and modules of a `DRAFT` lesson plan. | S | Planned (v0.3+) | `PATCH /api/lesson-plans/{id}` returns `200` and updates `updated_at`. Editing a `PUBLISHED` or `ARCHIVED` plan returns `409`, and a non-author gets `403`. |
 | FR-12 | The system shall change a lesson plan's status only along the transitions of the LessonPlan state machine (publish, unpublish, archive, restore). | S | Planned (v0.3+) | `POST /api/lesson-plans/{id}/publish` succeeds only when the plan has ≥ 1 module and ≥ 1 objective. `/unpublish` and `/restore` require 0 `class_lessons`. Any other transition returns `409`. The stored status is always one of `DRAFT`, `PUBLISHED` or `ARCHIVED` (`lesson_plans_status_chk`). |
 | FR-13 | The system shall list the authenticated teacher's lesson plans newest first and allow retrieval of an individual plan. | M | **Implemented** | The **My plans** view shows loading, empty, error, and list states. It opens a selected plan with `GET /api/lesson-plans/{id}`. The API returns only the caller's plans in `created_at DESC` order; missing or another teacher's plan returns `404`, and invalid UUIDs return `400`. |
@@ -149,7 +151,7 @@ Priority uses MoSCoW: **M**ust, **S**hould, **C**ould, **W**on't (this release).
 | --- | --- | --- | --- | --- | --- |
 | NFR-P1 | Performance | CRUD API endpoints respond quickly under normal load. | p95 latency < 500 ms at 50 concurrent users | k6 load test against staging, 10 min run | Planned (v0.3+) |
 | NFR-P2 | Performance | Lesson-plan generation completes quickly. | Generation (`POST /api/lesson-plans/generate`) p95 < 5 s, timeout at 10 s → `503` | k6 + server timing logs | Planned (v0.3+) |
-| NFR-P3 | Performance | The page loads fast on mobile networks. | First Contentful Paint < 2 s on "Fast 4G" with a mid-tier mobile profile, JS bundle < 250 kB raw | Lighthouse CI. The current production build is 227 kB JS, verified with `npm run build`. | Planned (v0.3+) (bundle budget currently met) |
+| NFR-P3 | Performance | The page loads fast on mobile networks. | First Contentful Paint < 2 s on "Fast 4G" with a mid-tier mobile profile, JS bundle < 250 kB raw | Lighthouse CI. The current production build is 302 kB JS (291 kB before the AI assistant), verified with `npm run build`. | Planned (v0.3+) (bundle budget currently exceeded) |
 | NFR-A1 | Availability | The service is available during the school year. | ≥ 99.5 % monthly uptime (≤ 3 h 39 min downtime) | Uptime monitor on `GET /api/health` every 1 min | Planned (v0.3+) |
 | NFR-A2 | Availability | Data can be recovered after failure. | RPO ≤ 24 h (nightly `pg_dump`), RTO ≤ 4 h | Quarterly restore drill into an empty database | Planned (v0.3+) |
 | NFR-S1 | Security | Passwords are stored irreversibly. | bcrypt with cost ≥ 12, no plaintext in DB or logs | Unit test on the hash prefix `$2b$12$`, plus log review | **Implemented** (`bcryptjs`, cost 12) |
@@ -194,6 +196,8 @@ These endpoints are used consistently by the activity diagram, the sequence diag
 | `POST /api/lesson-plans/generate` | FR-04, FR-10, FR-22 | `200` | **Implemented** (generates and saves a draft) |
 | `GET /api/lesson-plans` | FR-13 | `200` | **Implemented** (caller-owned plans, newest first) |
 | `GET /api/lesson-plans/{id}` | FR-13 | `200`, `400`, `404` | **Implemented** (author-scoped) |
+| `PUT /api/lesson-plans/{id}` | FR-25 | `200`, `400`, `404`, `409` | **Implemented** (replaces a draft's texts and stages; used by **Undo**) |
+| `POST /api/lesson-plans/{id}/assistant` | FR-25 | `200`, `400`, `404`, `409`, `422`, `429`, `502`, `503` | **Implemented** (Claude edits and saves the draft) |
 | `PATCH /api/lesson-plans/{id}` | FR-11 | `200` | Planned |
 | `POST /api/lesson-plans/{id}/publish`, `/unpublish`, `/archive`, `/restore` | FR-12, FR-18 | `200` | Planned |
 | `DELETE /api/lesson-plans/{id}` | FR-19 | `204`, `400`, `404`, `409` | **Implemented** (author-scoped eligible drafts) |
@@ -215,7 +219,7 @@ Not part of the planned surface above, but needed by the current UI. All require
 
 ## 8. Traceability Matrix
 
-UC IDs refer to [diagrams/behavioral/use-case.md](./diagrams/behavioral/use-case.md). Diagram abbreviations: **UC** use case, **ACT** activity, **SM-LP** LessonPlan state machine, **SM-S** session state machine, **CRC** CRC cards, **CD** class diagram, **SEQ-1** save-plan sequence, **SEQ-2** login sequence, **SEQ-3** password reset sequence.
+UC IDs refer to [diagrams/behavioral/use-case.md](./diagrams/behavioral/use-case.md). Diagram abbreviations: **UC** use case, **ACT** activity, **SM-LP** LessonPlan state machine, **SM-S** session state machine, **CRC** CRC cards, **CD** class diagram, **SEQ-1** save-plan sequence, **SEQ-2** login sequence, **SEQ-3** password reset sequence, **SEQ-4** owned-plan sequence, **SEQ-5** AI-assistant edit sequence.
 
 | FR | Use case(s) | Diagram(s) | Table(s) | Status |
 | --- | --- | --- | --- | --- |
@@ -236,6 +240,7 @@ UC IDs refer to [diagrams/behavioral/use-case.md](./diagrams/behavioral/use-case
 | FR-15 | UC-12 | UC, SM-LP, CD | `class_lessons`, `class_groups` | Planned (v0.3+) |
 | FR-18 | UC-16 | UC, SM-LP, CD | `lesson_plans`, `users` | Planned (v0.3+) |
 | FR-19 | UC-17 | UC, SM-LP, CD | `lesson_plans` (+ CASCADE / SET NULL children) | Implemented |
+| FR-25 | UC-21 | UC, SEQ-5, CRC | `lesson_plans`, `lesson_plan_modules` | Implemented |
 | FR-21 | not modelled yet | not modelled yet | none (browser `localStorage`) | Implemented |
 | FR-22 | not modelled yet | not modelled yet | none (generated per request) | Implemented |
 | FR-23 | UC-19 | UC, SM-S, SEQ-3, CRC | `users` (reset-token table not created yet) | Planned |
@@ -246,7 +251,8 @@ UC IDs refer to [diagrams/behavioral/use-case.md](./diagrams/behavioral/use-case
 ## 9. Current State and Data Limitations
 
 - The frontend tracks the language, signed-in teacher, subject, grade, topic, field errors, generated modules, saved-plan view state, loading state and status feedback in React state. Status messages are stored as keys so they re-render in a newly chosen language.
-- Module text comes from fixed templates in three languages (`shared/lessonTemplates.js`). It is a structured starting point, not verified curriculum content or AI-generated lesson plans.
+- Module text comes from fixed templates in three languages (`shared/lessonTemplates.js`). It is a structured starting point, not verified curriculum content. Only the AI assistant (FR-25) uses an AI model, and only to edit a saved plan on the teacher's request; its output is checked for structure and length, not for factual or curriculum accuracy, so the teacher reviews it before printing.
+- The AI assistant needs `ANTHROPIC_API_KEY` on the API server (each request is a paid Claude API call) and answers `503` without it. Its conversation and undo history live in React state and reset when another plan is opened or the page reloads. After an assistant change, switching the site language no longer rebuilds the shown plan from the template.
 - The generated preview is held in React state and resets on page refresh. Generated plans and their modules are saved in PostgreSQL; the **My plans** view lists, retrieves and deletes eligible drafts through author-scoped API routes.
 - The API (`server/`) uses Prisma with the schema in `prisma/schema.prisma`. It reads and writes `users`, `refresh_tokens`, `subjects`, `teacher_subjects`, `lesson_plans` and `lesson_plan_modules`; other planned tables are not used yet.
 - The subject list comes from the `subjects` table (the 10 seed subjects), with names translated by `subjects.code` in `shared/lessonTemplates.js`. A subject typed under "Other" is stored as a new `subjects` row with a `CUSTOM_` code and linked through `teacher_subjects`.
@@ -271,6 +277,7 @@ Prototype (Implemented scope):
 - [ ] A saved plan opens with its saved modules; deleting requires confirmation, and cancel leaves it unchanged.
 - [ ] Saved-plan navigation, loading, empty, error and delete-confirmation text are translated in all three languages.
 - [ ] Sign-in, refresh, logout, lockout (`423` on the 6th attempt) and `403` for inactive users behave as in FR-07 to FR-09 and NFR-S5.
+- [ ] The AI assistant rejects an empty instruction with a field-level error, applies a request to the shown plan and saves it, shows its reply, and **Undo** restores the previous version (FR-25).
 - [ ] Generated modules show all required fields.
 - [ ] Request failure clears modules and displays an accessible error status.
 - [ ] The page has no horizontal overflow at 1280px and 375px viewport widths.

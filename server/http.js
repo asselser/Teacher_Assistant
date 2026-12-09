@@ -11,14 +11,14 @@ export class RequestError extends Error {
   }
 }
 
-export async function readJsonBody(request) {
+export async function readJsonBody(request, { maxBytes = maxBodyBytes } = {}) {
   if (!(request.headers['content-type'] ?? '').startsWith('application/json')) {
     throw new RequestError(415, 'jsonRequired');
   }
   let rawBody = '';
   for await (const chunk of request) {
     rawBody += chunk;
-    if (rawBody.length > maxBodyBytes) throw new RequestError(413, 'requestTooLarge');
+    if (rawBody.length > maxBytes) throw new RequestError(413, 'requestTooLarge');
   }
   try {
     const parsedBody = JSON.parse(rawBody || '{}');

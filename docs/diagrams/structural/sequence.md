@@ -1,13 +1,14 @@
 # Sequence Diagrams
 
-Sequence diagrams show the order of messages between objects for one scenario. This document has four:
+Sequence diagrams show the order of messages between objects for one scenario. This document has five:
 
 1. **SEQ-1: Teacher generates and saves a lesson plan** (`POST /api/lesson-plans/generate`), with validation and persistence.
 2. **SEQ-2: Teacher logs in** (`POST /api/auth/login`), with lockout.
 3. **SEQ-3: Teacher resets a forgotten password** (`POST /api/auth/password/forgot`, then `POST /api/auth/password/reset`). **Planned.**
 4. **SEQ-4: Teacher lists, reads and deletes owned plans** (`GET /api/lesson-plans`, `GET /api/lesson-plans/{id}`, `DELETE /api/lesson-plans/{id}`).
+5. **SEQ-5: Teacher edits a plan with the AI assistant** (`POST /api/lesson-plans/{id}/assistant`, undo with `PUT /api/lesson-plans/{id}`).
 
-**Status:** SEQ-1, SEQ-2 and SEQ-4 describe implemented API routes. SEQ-3 is Planned: password reset was removed from the implementation on 2026-12-08 and the diagram shows the target design. The frontend refreshes once on `401` and provides the saved-plan list, detail and confirmed-delete views. Endpoints and status codes match the SRS API table ([specifications.md §7.1](../../specifications.md#71-rest-api-surface-implemented-and-planned)) and the [activity diagram](../behavioral/activity.md).
+**Status:** SEQ-1, SEQ-2, SEQ-4 and SEQ-5 describe implemented API routes. SEQ-3 is Planned: password reset was removed from the implementation on 2026-12-08 and the diagram shows the target design. The frontend refreshes once on `401` and provides the saved-plan list, detail and confirmed-delete views. Endpoints and status codes match the SRS API table ([specifications.md §7.1](../../specifications.md#71-rest-api-surface-implemented-and-planned)) and the [activity diagram](../behavioral/activity.md).
 
 ## SEQ-1: Teacher generates and saves a lesson plan
 
@@ -246,6 +247,55 @@ sequenceDiagram
     end
 ```
 
+## SEQ-5: Teacher edits a plan with the AI assistant
+
+Precondition: the teacher is authenticated and the plan is the caller's `DRAFT`. **Undo** uses `PUT /api/lesson-plans/{id}` with the previous content and follows the same validate → save path without Claude.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Teacher
+    participant Client as API Client
+    participant GW as API Gateway
+    participant Auth as AuthMiddleware
+    participant Svc as LessonPlanService
+    participant AI as AssistantService
+    participant Claude as Claude API
+    participant DB as PostgreSQL
+
+    Teacher->>Client: Describe a change, press Apply change
+    Client->>Client: validate instruction (1–1000 characters)
+    Client->>GW: POST /api/lesson-plans/{id}/assistant<br/>{ instruction, language }
+    GW->>Auth: verify access token
+    Auth-->>GW: caller userId
+    GW->>GW: per-teacher limit (10 per minute), else 429
+    GW->>Svc: findMine(caller, id)
+    Svc->>DB: SELECT WHERE id = requested id AND author_id = caller
+    alt no row or not a DRAFT
+        Svc-->>GW: notFound / lessonPlanNotEditable
+        GW-->>Client: 404 / 409
+    else owned draft
+        DB-->>Svc: plan with ordered modules
+        GW->>AI: edit(plan content, instruction, language)
+        AI->>Claude: messages (plan JSON + instruction, JSON schema output)
+        alt refusal, rate limit, no key or API error
+            Claude-->>AI: refusal / error
+            AI-->>GW: assistantRefused / assistantBusy / assistantUnavailable / assistantFailed
+            GW-->>Client: 422 / 429 / 503 / 502
+        else edited plan
+            Claude-->>AI: { reply, plan }
+            AI->>AI: validateLessonPlanContent(plan), else 502
+            AI-->>GW: reply, validated content
+            GW->>Svc: updateContent(caller, id, content)
+            Svc->>DB: UPDATE lesson_plans + DELETE and INSERT lesson_plan_modules (one nested write)
+            DB-->>Svc: updated plan
+            Svc-->>GW: lessonPlan
+            GW-->>Client: 200 OK { lessonPlan, reply }
+            Client-->>Teacher: updated plan, reply in the log, "plan saved"
+        end
+    end
+```
+
 ## Notes / Traceability
 
 | Message / branch | FR / NFR | Status |
@@ -255,6 +305,7 @@ sequenceDiagram
 | `GET /api/lesson-plans` → `200` (own plans, newest first) | FR-13, UC-10 | Implemented (API and UI) |
 | `GET /api/lesson-plans/{id}` → `200` / `404` | FR-13, UC-10 | Implemented (author-scoped API and UI) |
 | `DELETE /api/lesson-plans/{id}` → `204` / `404` / `409` | FR-19, UC-17 | Implemented (author-scoped API and confirmed UI) |
+| SEQ-5 `POST /api/lesson-plans/{id}/assistant` → `200` / `400` / `404` / `409` / `422` / `429` / `502` / `503`; `PUT /api/lesson-plans/{id}` → `200` | FR-25, UC-21 | Implemented |
 | Live-region updates in every branch | FR-05, FR-06, NFR-AC1 | Implemented (generation and saved-plan UI) |
 | `401` + `opt` refresh | FR-09, NFR-S2, UC-05/UC-06 | Implemented (`frontend/apiClient.js`) |
 | `400` shared request / UUID validation | FR-02, FR-03, FR-10, FR-13 | Implemented |

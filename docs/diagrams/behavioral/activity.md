@@ -109,6 +109,6 @@ flowchart TB
 | B11/B12/B13/B14/B15 (author-scoped eligible delete) | FR-19 | Implemented (API and UI confirmation) |
 | External AI, publishing and objective linking | NFR-P2, FR-11, FR-12, FR-14 | Planned (v0.3+) |
 
-- Plan endpoints `POST /api/lesson-plans/generate`, `GET /api/lesson-plans`, `GET /api/lesson-plans/{id}` and `DELETE /api/lesson-plans/{id}` match the SRS API table (specifications.md §7.1) and the [sequence diagrams](../structural/sequence.md).
+- Plan endpoints `POST /api/lesson-plans/generate`, `GET /api/lesson-plans`, `GET /api/lesson-plans/{id}` and `DELETE /api/lesson-plans/{id}` match the SRS API table. The AI-assistant edit (`POST /api/lesson-plans/{id}/assistant`, `PUT /api/lesson-plans/{id}`) is a separate flow shown in SEQ-5 and is consistent with the same table (specifications.md §7.1) and the [sequence diagrams](../structural/sequence.md).
 - Progress and success use a polite `role="status"` region; generation and saved-plan errors use `role="alert"` so screen-reader users hear the outcome (NFR-AC1).
 - Related use cases: UC-01, UC-02, UC-03, UC-05, UC-07, UC-11 ([use-case.md](./use-case.md)).

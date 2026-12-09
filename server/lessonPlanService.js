@@ -3,6 +3,8 @@ import { prisma } from './prisma.js';
 import { RequestError } from './http.js';
 import { toPublicSubject } from './subjectService.js';
 
+export { lessonPlanContent as toLessonPlanContent } from '../shared/lessonTemplates.js';
+
 const lessonPlanInclude = {
   subject: true,
   modules: { orderBy: { position: 'asc' } }
@@ -108,4 +110,27 @@ export async function deleteLessonPlan(authorId, id, database = prisma) {
     throw error;
   }
   if (result.count !== 1) throw new RequestError(409, 'lessonPlanNotDeletable');
+}
+
+// Replaces the plan's header texts, homework and stages with edited content (validated by
+// validateLessonPlanContent). Only the author's drafts can be edited.
+export async function updateLessonPlanContent(authorId, id, content, database = prisma) {
+  const lessonPlan = await database.lessonPlan.findFirst({ where: { id, authorId }, select: { status: true } });
+  if (!lessonPlan) throw new RequestError(404, 'notFound');
+  if (lessonPlan.status !== 'DRAFT') throw new RequestError(409, 'lessonPlanNotEditable');
+
+  const moduleRows = mapGeneratedModulesToRows(content.modules);
+  // One nested write, so the old stages are removed and the new ones created atomically.
+  const updatedPlan = await database.lessonPlan.update({
+    where: { id },
+    data: {
+      curriculumObjectives: content.curriculumObjectives,
+      lessonGoal: content.lessonGoal,
+      homework: content.homework,
+      durationMinutes: moduleRows.reduce((total, module) => total + module.durationMinutes, 0),
+      modules: { deleteMany: {}, create: moduleRows }
+    },
+    include: lessonPlanInclude
+  });
+  return toPublicLessonPlan(updatedPlan);
 }
